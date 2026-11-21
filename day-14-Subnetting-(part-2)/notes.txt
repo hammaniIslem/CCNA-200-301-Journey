@@ -1,0 +1,425 @@
+
+to answer the quiz from last day we use a smart approach instead of adding the number of hosts each time
+
+
+the first subnet was 192.168.1.0/26
+
+in binary 
+		         Network            | Host
+		11000000 10101000 0000001 00 000000
+
+to get the next Subnet, we only increase the number in the borrowed bits
+
+and put all host portion bits to 1 to get the broadcast 
+
+so :
+		subnet 1  
+		0 0   |   0 0 0 0 0 0       ------>   .0/26
+		0 0   |   1 1 1 1 1 1       ------>   .63/26
+
+		subnet 2  
+		0 1   |   0 0 0 0 0 0       ------>   .64/26
+		0 1   |   1 1 1 1 1 1       ------>   .127/26
+
+
+		subnet 3  
+		1 0   |   0 0 0 0 0 0       ------>   .128/26
+		1 0   |   1 1 1 1 1 1       ------>   .191/26
+
+
+		subnet 4  
+		1 1   |   0 0 0 0 0 0       ------>   .192/26
+		1 1   |   1 1 1 1 1 1       ------>   .255/26
+
+
+
+
+
+=================================     Splitting the Network by subnet number       ===================================================================================================
+
+
+we want to split this network 192.168.255.0/24 into five Subnets of equal size 
+
+1/ first we check the borrowed Bits of the host
+
+is one bit sufficient ?
+
+
+		#####     remark     #####
+each bit we borrow for subnet devides the Network by two
+
+so 1 bit  Borrowed = 2 Subnets                         
+   2 bits Borrowed = 4 Subnets
+   3 bits Borrowed = 8 Subnets	
+   4 bits Borrowed = 16 Subnets
+   5 bits Borrowed = 32 Subnets	
+   6 bits Borrowed = 64 Subnets
+   7 bits Borrowed = 128 Subnets (point-to-point)	
+   8 bits Borrowed = 256 Host	
+
+
+		
+it makes sense when we write in binary 
+
+	1 bit --->         0 - 1
+	2 bits -->        00 - 11
+	3 bits -->       000 - 111
+	   .
+ 	   .
+ 	   .
+ 
+
+so in the Last example we need 3 bits Borrowed, and we get 8 subnets 
+
+subnet 1 :   11000000 10101000 11111111 000 | 00000    192.168.255.0 /27 
+subnet 2 :   11000000 10101000 11111111 001 | 00000    192.168.255.32/27
+subnet 3 :   11000000 10101000 11111111 010 | 00000    192.168.255.64/27
+subnet 4 :   11000000 10101000 11111111 011 | 00000    192.168.255.96/27
+subnet 5 :   11000000 10101000 11111111 100 | 00000    192.168.255.128/27
+
+the other 3 subnets doesn't consern us
+
+
+---------------------------  exercises 1 ---------------------------------------------------------------------------
+
+what subnet does host 192.168.5.57/27 belong to 
+
+1/ first we write it in binary 
+
+	11000000 10101000 00000101 001 | 11001
+
+we change the host portiion to 0s
+
+	11000000 10101000 00000101 001 | 00000
+
+and we get :
+
+		192.168.5.32/27
+
+---------------------------  exercises 2 ---------------------------------------------------------------------------
+
+what subnet does host 192.168.29.219/29 belong to 
+
+1/ first we write it in binary 
+
+	11000000 10101000 00011101 11011 | 011
+
+we change the host portiion to 0s
+
+	11000000 10101000 00011101 11011 | 000
+
+and we get :
+
+		192.168.29.216/29	
+
+
+-----------------------     class c  subnets number    --------------------------------------------------------------------
+                 ________________________________
+     		|          |           |         |
+		|  Prefix  |  Subnets  |  Hosts  |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /25   |     2     |   126   |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /26   |     4     |    62   |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /27   |     8     |    30   |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /28   |    16     |    14   |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /29   |    32     |    6    |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /30   |    64     |    2    |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /31   |    128    |   2ptp  |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /32   |    256    |  1 host |
+     		|__________|___________|_________|
+     		
+     
+
+-------------------------     class b      --------------------------------------------------------------------
+ 
+
+subnetting larger Network is made with the same method as before, we only get more Subnets
+
+
+we are given this Network :
+			
+			 172.16.0.0/16
+
+and we are asked to devide it to 80 subnets 
+
+1/ we know that each bit borrowed devides the Network by 2 so
+
+	1 bit borrowed = 2
+	2 bit borrowed = 4
+	3 bit borrowed = 8
+	4 bit borrowed = 16
+	5 bit borrowed = 32
+	6 bit borrowed = 64
+	7 bit borrowed = 128
+
+so we borrow 7 bits to have 172.16.0.0/23
+
+
+	10101100 00010000 0000000 | 0 00000000
+
+	11111111 11111111 1111111 | 0 00000000
+	   255  .   255  .  254      .0
+
+
+
+----------------------------
+
+
+we are given this Network :
+			
+			 172.22.0.0/16
+
+and we are asked to devide it to 500 subnets 
+
+1/ we search for the number of borrowed bits
+
+	1 bit borrowed = 2 subnets
+	2 bit borrowed = 4
+	3 bit borrowed = 8
+	4 bit borrowed = 16
+	5 bit borrowed = 32
+	6 bit borrowed = 64
+	7 bit borrowed = 128
+        8 bit borrowed = 256
+	9 bit borrowed = 512
+	
+so we borrow 9 bits to have 172.22.0.0/25 even from the last octet
+
+	10101100 00010110 00000000 0 | 0000000
+
+	11111111 11111111 11111111 1 | 0000000
+           255  .   255  .   255  .   128
+
+
+
+----------------------------
+
+
+we are given this Network :
+			
+			 172.18.0.0/16
+
+and we are asked to devide it to 250 subnets 
+
+1/ we search for the number of borrowed bits
+
+	1 bit borrowed = 2 subnets
+	2 bit borrowed = 4
+	3 bit borrowed = 8
+	4 bit borrowed = 16
+	5 bit borrowed = 32
+	6 bit borrowed = 64
+	7 bit borrowed = 128
+        8 bit borrowed = 256
+	
+so we borrow 8 bits to have 172.18.0.0/24 
+
+	10101100 00010010 00000000 | 00000000
+
+	11111111 11111111 11111111 | 00000000
+           255  .   255  .   255   .   0
+
+---------------------------  exercises 1 ---------------------------------------------------------------------------
+
+what subnet does host 172.25.217.192/21 belong to 
+
+1/ first we write it in binary 
+
+	10101100 00011001 11011001 11000000
+
+we change the host portiion to 0s
+
+	10101100 00011001 11011 | 000 00000000
+
+and we get :
+
+		172.25.216.0/21
+
+
+
+-----------------     class b  subnets number    --------------------------------------------------------------------
+      
+                 ________________________________
+     		|          |           |         |
+		|  Prefix  |  Subnets  |  Hosts  |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /17   |     2     |  32766  |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /18   |     4     |  16382  |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /19   |     8     |   8190  |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /20   |    16     |   4094  |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /21   |    32     |   2044  |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /22   |    64     |   1022  |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /23   |    128    |   510   |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /24   |    256    |   254   |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /25   |    512    |   126   |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /26   |    1024   |   62    |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /27   |    2048   |   30    |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /28   |    4096   |   14    |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /29   |    8192   |    6    |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /30   |   16384   |    2    |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /31   |   32768   |   2ptp  |
+     		|__________|___________|_________|
+     		|          |           |         |
+		|    /32   |   65536   |  1 host |
+     		|__________|___________|_________|
+     		
+     
+
+
+#####################################	 Quiz	###################################
+
+
+
+
+## Q1 - we are given this Network :
+			
+			 172.30.0.0/16
+
+and we are asked to devide it to 100 subnets 
+
+1/ we know that each bit borrowed devides the Network by 2 so
+
+	1 bit borrowed = 2
+	2 bit borrowed = 4
+	3 bit borrowed = 8
+	4 bit borrowed = 16
+	5 bit borrowed = 32
+	6 bit borrowed = 64
+	7 bit borrowed = 128
+
+so we borrow 7 bits to have 172.30.0.0/23
+
+
+	10101100 00011110 0000000 | 0 00000000
+
+	11111111 11111111 1111111 | 0 00000000
+	   255  .   255  .  254      .0
+
+
+## Q2 - what subnet does host 172.21.111.201/20 belong to 
+
+1/ first we write it in binary 
+
+	10101100 00010101 01101111 11001001
+
+we change the host portiion to 0s
+
+	10101100 00010101 0110 | 0000 00000000
+
+and we get :
+
+		172.21.96.0/20
+
+
+
+
+## Q3 - what is the broadcast address of the Network 192.168.91.78/26 belongs to
+
+
+
+1/ first we write it in binary 
+
+	11000000 10101000 01011011 01001110
+
+we change the host portiion to 1s
+
+	11000000 10101000 01011011 01 | 111111
+
+and we get :
+
+		192.168.91.127/26
+
+
+
+
+## Q4 - you devide the 172.16.0.0/16 network into 4 subnets of equal size
+ identify the Netork and Broadcast address of the second subnet
+
+
+1/ first we write it in binary 
+
+	10101100 00010000 00000000 00000000
+
+to devide it into 4 we need to borrow 2 bits
+
+	10101100 00010000 00 | 000000 00000000
+
+
+to get the second subnet we increase 1 on the borrowed bits 
+
+	10101100 00010000 01 | 000000 00000000
+
+and we get the Network address
+
+	172.16.64.0/18
+
+
+and to get the broadcast address we change the host portion into 1s
+ 
+	10101100 00010000 01 | 111111 11111111
+
+and we get the broadcast address
+
+	172.16.127.255/18
+
+
+
+## Q5 - we devide the 172.30.0.0/16 Network into subnets of 1000 hosts each
+ how many subnets are we able to make
+
+/24 has 254 hosts
+/23 has 510 hosts 
+/22 has 1022 hosts
+
+so we have 172.30.0.0/22
+
+  22 - 16 gives us 6 its borrowed
+
+so 
+
+	2⁶ = 64 subnet
+
