@@ -1,0 +1,374 @@
+
+we use the Same approach of subnetting for class A Networks 
+
+we are given this Network :
+			
+			 10.0.0.0/8 
+
+and we are asked to devide it to 2000 subnets 
+
+1/ we search for the number of borrowed bits
+
+	1 bit borrowed = 2 subnets
+	2 bit borrowed = 4
+	3 bit borrowed = 8
+	4 bit borrowed = 16
+	5 bit borrowed = 32
+	6 bit borrowed = 64
+	7 bit borrowed = 128
+        8 bit borrowed = 256
+	9 bit borrowed = 512
+        10 bit borrowed = 1024
+	11 bit borrowed = 2048
+	
+so we borrow 11 bits to have 10.0.0.0/19
+
+	00001010 00000000 000 | 00000 00000000
+
+	11111111 11111111 111 | 00000 00000000
+	   255  .   255  .    254    .    0   
+
+---------------------------  exercises 1 ---------------------------------------------------------------------------
+
+pc1 has an ip of 10.217.182.223/11
+
+identify the following for pc1's subnet:
+
+1/ Network address
+2/ broadcast address
+3/ first usable address
+4/ Last usable address 
+5/ Number of host (usable) addresses
+
+first we write it in binary 
+
+	00001010 11011001 10110110 11011111
+           10   .   217  .   182  .   223   /11
+
+network address :
+
+	00001010 110 | 11001 10110110 11011111
+        00001010 110 | 00000 00000000 00000000
+	   10   .    192    .    0   .    0    /11
+
+Broadcast address :
+
+	00001010 110 | 11111 11111111 11111111
+	   10   .    239    .   255  .   255
+
+
+First usable address :
+
+	00001010 110 | 00000 00000000 00000001
+ 	  10   .    192    .    0   .    1    /11
+
+last usable address
+	00001010 110 | 11111 11111111 11111110
+	   10   .    239    .   255  .   254
+
+Number of usable addresses:
+
+	32 - 11 = 21
+
+	2²¹ - 2 = 2,097,152
+
+
+
+-----------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+we have this new Topology
+
+
+     110 hosts   ---Switch 1-----                        -----switch 3---   29 Hosts 
+                                 \    Point-to-point    /
+                                  router -------- router
+                                 /                      \
+       8 hosts   ---Switch 2-----                        -----switch 4---   45 Hostst
+
+
+
+we have 5 Networks :
+
+Switch 1 : with 110 Hosts
+Switch 2 : with   8 Hosts
+Switch 3 : with  29 Hosts
+Switch 4 : with  45 Hosts
+Router to Router: point-to-point
+
+
+with a network like 192.168.1.0/24
+we borrow 3 bits and we get these subnets
+
+switch 1            192.168.1.0/27    only 31 usable hosts is -insufficient-
+switch 2            192.168.1.32/27   23 wasted addresses
+switch 3            192.168.1.64/27   3  wasted addresses
+switch 4            192.168.1.96/27   only 31 usable hosts is -insufficient-
+Router to Router    192.168.1.128/27  30 wasted addresses
+
+
+so borrowing 3 bits isn't the right solution
+
+-------
+
+if we try to borrow 2 bits we only get 4 Subnets and we have 5 Networks
+
+- we only get one Network 192.168.1.0/24 and it can't satisfy the requirments -
+
+-------
+
+so what can we do ? 
+
+===============================       VLSM      ===========================================================================================
+
+
+   - VLSM - Variable Length Subnet Mask
+
+ VLSM is a better way to split the Subnet 
+and using most of the addresses possible in the given Network
+
+
+because earlier we had a /24 Network fit for 256 addresses 
+and we still couldn't subnet for all Networks despite needing less
+
+
+-----------------------------      approach      -------------------------------------------------------------------------------
+
+1/ we sort the Networks on the Number of addresses needed
+ 
+110 + 1 for gateway  = 111
+45  + 1 for gateway  = 46
+29  + 1 for gateway  = 30
+8   + 1 for gateway  = 9
+2  for both Routers  = 4
+
+
+-----
+
+2/ we calculate how many bits needed for the first subnet
+
+	for 111 (switch 1) :
+
+	2²-2  = 2 
+	2³-2  = 6
+	2⁴-2  = 14
+	2⁵-2  = 30
+	2⁶-2  = 62
+	2⁷-2  = 126
+
+so for the First Subnet we have borrowed 1 bit  
+
+	192.168.1.0/25
+
+Network : 192.168.1.0/25
+Boadcast :192.168.1.127/25
+first address: 192.168.1.1/25
+last address: 192.168.1.126/25
+number of hosts: 126
+
+
+### the First Subnet took 126 addresses ###
+### the broadcast address was 192.168.1.127 so the Network address for the next subnet is : ###
+###   192.168.1.128  ###
+
+-----
+
+3/we search for the Borrowd bits of the other Networks
+
+	for 46 (switch 4):
+
+	2²-2  = 2 
+	2³-2  = 6
+	2⁴-2  = 14
+	2⁵-2  = 30
+	2⁶-2  = 62
+
+we need 2 borrowed bits
+
+	192.168.1.128/26
+
+Network : 192.168.1.128/26
+Boadcast :192.168.1.191/26
+first address: 192.168.1.129/26
+last address: 192.168.1.190
+numberof hosts: 62
+
+### the second Subnet took 62 addresses ###
+### the broadcast address was 192.168.1.191 so the Network address for the next subnet is : ###
+###   192.168.1.192  ###
+
+
+------
+
+
+4/ we continue the proccess for the remaining subnets 
+
+
+	for 30 (switch 3):
+
+	2²-2  = 2 
+	2³-2  = 6
+	2⁴-2  = 14
+	2⁵-2  = 30
+	
+
+we need 3 borrowed bits
+
+	192.168.1.192/27
+
+Network : 192.168.1.192/27
+Boadcast :192.168.1.223/27
+first address: 192.168.1.193/27
+last address: 192.168.1.222/27
+numberof hosts: 30
+
+
+### the third Subnet took 30 addresses ###
+### the broadcast address was 192.168.1.223 so the Network address for the next subnet is : ###
+###   192.168.1.224  ###
+
+
+
+
+	for 9 (switch 2):
+
+	2²-2  = 2 
+	2³-2  = 6
+	2⁴-2  = 14
+	
+	
+
+we need 4 borrowed bits
+
+	192.168.1.224/27
+
+Network : 192.168.1.224/28
+Boadcast :192.168.1.239/28
+first address: 192.168.1.225/28
+last address: 192.168.1.238/28
+numberof hosts: 14
+
+
+
+### the fourth Subnet took 14 addresses ###
+### the broadcast address was 192.168.1.239 so the Network address for the next subnet is : ###
+###   192.168.1.240  ###
+
+
+	for 2  (routers point to Point):
+
+	2²-2  = 2 
+	
+	
+
+we need 2 borrowed bits
+
+	192.168.1.240/30
+
+Network : 192.168.1.240/30
+Boadcast :192.168.1.243/30
+first address: 192.168.1.241/30
+last address: 192.168.1.242/30
+numberof hosts: 2
+
+
+
+
+
+---------------------------------------------------------------------------------------------------------
+
+so the Last Topology would be like this 
+
+
+             192.168.1.0/25                                    192.168.1.192/27
+                                     
+   110 hosts   ---Switch 1-----       192.168.1.240/30        -----switch 3---   29 Hosts 
+                               \                             /
+                                router --------------- router
+                               /                             \
+     8 hosts   ---Switch 2-----                               -----switch 4---   45 Hostst
+
+             192.168.1.224/27                                 192.168.1.128/26
+                                                             
+
+
+
+we managed to split the Network to 5 smaller subnets 
+
+each with a diffirent prefix length and host number fitting for requirments
+
+
+--------------------------------------------------------------------------------------------------------------
+
+more resources 
+
+
+	http://subnettingquestions.com
+	http://subnetting.org
+
+	http://subnettingpractice.com (more challenging  )
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
