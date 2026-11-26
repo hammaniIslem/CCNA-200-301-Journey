@@ -1,0 +1,429 @@
+
+===============================     LAN    ===================================================================================
+
+What is a LAN ?
+
+LAN is a group of devices in a Single -- Broadcast domain --
+
+t what is a broadcast domain?
+
+-----------------------------     Broadcast Domain     --------------------------------------------------------------------------------
+
+the broadcast domain includes all devices that receives the Dest:FFFF.FFFF.FFFF message 
+sent by a member of the Network
+
+
+example:
+
+ __________________________           __________           ________________________
+|                          |         |   BD2    |         |                        |
+|  pc--------switch1-------|-router1-|----------|-router2-|-----switch2------pc    |
+|                |         |         |__________|         |        |               |
+|                |         |                              |        |               |
+|                |         |                              |        |               |
+|                |         |                              |        |               | 
+|    BD1         pc        |                              |     switch3-----Pc     |
+|__________________________|                              |        |               |
+                                                          |        |               |
+                                                          |        |               | 
+                                                          |        pc    BD3       |
+                                                          |________________________|
+
+
+in this topology we can devide the Network into 3 LANs:
+
+1/ switch 1 and it's devices , and Router1's gateway
+2/ the point-to-point connection between Router1 and Router 2
+3/ the switch2 + switch3 and their devices, and Router2's gateway
+
+
+so we have 3 broadcast domains
+
+---------------------------------------------------------------------------------------------------------------------------------------------------
+
+ in an actual real Enterprise we might have a Network Topology like this :
+
+             
+        _______________   192.168.1.0/24    _______________
+       |               |                   |               |
+       |               |       Router      |               |
+       |     pc -------|----     |     ----|------- pc     |
+       |               |     \   |   /     |               |
+       |               |      switch1      |               |
+       |               |     /   |   \     |               |
+       |     pc -------|----     |     ----|------- Pc     |
+       |               |         |         |               |
+       |  Engineering  |     ____|____     |      Sale     |
+       |_______________|    |    |    |    |_______________|
+                            |    Pc   | 
+                            |         |
+                            |    HR   |
+                            |_________|
+
+
+                   
+we have three departmenets:
+
+ sales , Engineering and HR
+
+
+what happens if a Pc send an Unknown Unicast ment for his departement only (Engineering for example)
+
+the broadcast reaches the switch , but switchs floods it to all devices on the Network (all departements)
+
+and that leeds to a Prformance problem by adding unneccesary traffic to wrong departements
+, and a security  problem having secure messages reach unallowed devices 
+
+
+we usually filter allowed devices in the Router or firewall 
+, but in this case the frames pass directly by the switch 
+
+
+--------------------------------------    Suggested solution    ----------------------------------------------------------
+
+we try to devide the Network to 3 Subnets
+
+
+                          192.168.1.0/24  
+                               
+                              Router
+        _______________         |||         _______________
+       |               |        |||        |               |
+       |               |        |||        |               |
+       |     pc -------|----    |||    ----|------- pc     |
+       |               |     \  |||   /    |               |
+       |               |      switch1      |               |
+       |               |     /   |   \     |               |
+       |     pc -------|----     |     ----|------- Pc     |
+       |               |         |         |               |
+       |  Engineering  |     ____|____     |      Sale     |
+       |_______________|    |    |    |    |_______________|
+         192.168.1.0/26     |    Pc   |     192.168.1.128/26 
+                            |         |
+                            |    HR   |
+                            |_________|
+                          192.168.1.64/26
+
+
+
+we also added a new Router link for each Subnet
+
+
+-------------------   Ping -------------------------------
+
+- sending a packet from Engineering pc to HR pc:
+
+the pc recognise that the destination ip is out of his subnet, so he sends it to the gateway 
+the router checks the Routing tablee and sends the packet to the proper destination (to HR)
+
+we seccessfuly separated the 3 departement , but did we actually separated the Broadcast Domain?
+
+
+-------------------   Unknown unicast  ---------------------------
+
+- sending an Unknown Unicast
+
+Engineering pc sends a unicat frame , it reaches the switch and it floods it to all connected devices , including HR, Sales , Engineering ,and the Three gateways
+
+
+
+so WHAT happened?
+
+despite deviding the Network using Subnets , the Unknown UNicast is sent using MAC: FFFF.FFFF.FFF
+
+the switch is a Layer 2 device , and does not understand Subnets so
+
+we devided the Network in 3 subnets (Layer 3)
+while we need it devided the Broadcast Domain (Layer 2)
+
+
+--------------------------------------    Suggested solution  2  ----------------------------------------------------------
+	
+	instead of using one switch we can use a single switch by departement
+
+this solution is unrealistic when the number of departments is bigger, also Considering the High prices of equipment
+
+
+
+
+====================================     Solution     ==================================================================================================================
+
+
+switches gives us the Solution of   ---   VLANs --  Virtual Local Area Networks  ---
+
+
+which devides the Network virtually into small VLANS, seprating the Broadcast Domains (at Layer2)
+using one switch 
+
+
+                          192.168.1.0/24  
+                               
+            VLAN 10            Router            Vlan 30
+        _______________         |||         _______________
+       |               |        |||        |               |
+       |               |g0/1    |||    g2/1|               |
+       |     pc -------|----    |||    ----|------- pc     |
+       |               |     \  |||   /    |               |
+       |               |      switch1      |               |
+       |               |g0/2 /   |   \ g2/2|               |
+       |     pc -------|----     |     ----|------- Pc     |
+       |               |     g1/1|         |               |
+       |  Engineering  |     ____|____     |      Sale     |
+       |_______________|    |    |    |    |_______________|
+        192.168.1.0/26      |    Pc   |      192.168.1.128/26  
+                            |         |
+                            |    HR   |
+                            |_________|
+                         
+                               Vlan 20
+                           192.168.1.64/26  
+
+
+
+=============================     Configuration      ==================================================================================
+
+to chech the current VLANs :
+
+		SW1# Show vlan brief
+
+
+ Vlan       Name                                Status         Ports
+ ------     ---------------------------------   ---------      -------------------
+  1          default                             active         Gi0/0, Gi0/1, Gi0/2, Gi0/3, 
+                                                                Gi1/0, Gi1/1, Gi1/2, Gi1/3, 
+                                                                Gi2/0, Gi2/1, Gi2/2, Gi2/3, 
+                                                                Gi3/0, Gi3/1, Gi3/2, Gi3/3 
+ 1002        fddi-Default                        act-unsup
+ 1003        token-ring-default                  act-unsup
+ 1004        fddinet-Default                     act-unsup
+ 1005        trnet-Default                       act-unsup
+
+
+
+we can see that all interfaces are on VLAN1 (the default VLAN)
+
+the 4 other VLANs are older Technology (out of CCNA exam) 
+
+all exist by default and can't be deleted
+
+----------------------------------------------------------------------------------------------
+
+back to configure VLANs on our topology
+
+
+                        ---Vlan 10---
+
+		SW1(config)# interface range g0/0 - 2
+		SW1(config-if-range )# switchport mode access
+		SW1(config-if-range )# switchport access vlan 10
+
+% Access VLAN does not exist. Creating vlan10	
+	
+                        ---Vlan 20---
+
+		SW1(config)# interface range g1/0 - 1 
+		SW1(config-if-range )# switchport mode access
+		SW1(config-if-range )# switchport access vlan 20
+
+% Access VLAN does not exist. Creating vlan20	
+	
+                        ---Vlan 30---
+
+		SW1(config)# interface range g2/0 - 2 
+		SW1(config-if-range )# switchport mode access
+		SW1(config-if-range )# switchport access vlan 30
+
+% Access VLAN does not exist. Creating vlan30	
+	
+
+
+access port is the the type of switchport connected to host devices
+we also remarque that signing an interface to a vlan that does not exist 
+, makes the switch creat it
+we included the ports connecting to Router in each Range
+
+
+		SW1# Show vlan brief
+
+
+ Vlan       Name                                Status         Ports
+ ------     ---------------------------------   ---------      -------------------
+  1          default                             active         Gi0/3, Gi1/2, Gi1/3, Gi2/3, 
+                                                                Gi3/0, Gi3/1, Gi3/2, Gi3/3 
+ 
+ 10          VLAN0010                            active         Gi0/0, Gi0/1, Gi0/2
+ 20          VLAN0020                            active         Gi1/0, Gi1/1
+ 30          VLAN0030                            active         Gi2/0, Gi2/1, Gi2/2,
+ 1002        fddi-Default                        act-unsup
+ 1003        token-ring-default                  act-unsup
+ 1004        fddinet-Default                     act-unsup
+ 1005        trnet-Default                       act-unsup
+
+
+
+
+the switch names the VLAn by its Number ,we can change them using this command
+
+		SW1(config)# vlan 10
+		SW1(config-vlan)# name ENGINEERING
+		SW1(config)# vlan 20
+		SW1(config-vlan)# name HR
+		SW1(config)# vlan 30
+		SW1(config-vlan)# name SALES
+
+
+######   the  SW1(config)# vlan number   is usally used to create new Vlans ######
+
+
+
+		SW1# Show vlan brief
+
+
+ Vlan       Name                                Status         Ports
+ ------     ---------------------------------   ---------      -------------------
+  1          default                             active         Gi0/3, Gi1/2, Gi1/3, Gi2/3, 
+                                                                Gi3/0, Gi3/1, Gi3/2, Gi3/3 
+ 
+ 10          ENGINEERING                         active         Gi0/0, Gi0/1, Gi0/2
+ 20          HR                                  active         Gi1/0, Gi1/1
+ 30          SALES                               active         Gi2/0, Gi2/1, Gi2/2,
+ 1002        fddi-Default                        act-unsup
+ 1003        token-ring-default                  act-unsup
+ 1004        fddinet-Default                     act-unsup
+ 1005        trnet-Default                       act-unsup
+
+
+
+
+
+#####################################	 Quiz	###################################
+
+
+
+## Q1 - how many Broadcast Domains aare shown in this Network diagram ?
+
+                                                    PC
+           pc---------                              |
+                       \                            |                                        |
+                        switch1                  switch2 
+                       /   |                        |
+           pc---------     |                        |                 pC
+                           |                        |                 |
+                           |                        |                 |   
+                         router1------------------router2------------switch5 ---PC
+                           |                        |                 |
+                           |                        |                 |
+                           |                        |                 |
+                   pc----switch3----pc           switch4              Pc
+                           |
+                           |
+                           pC
+
+my answer is   6 Broadcast Domains 
+
+ one on each switch and the point-topoint connaction between routers         
+
+solution : ✅  
+
+
+
+
+## Q2 - how many Broadcast Domains aare shown in this Network diagram ?
+                                                                                                                             
+                                                           _________________
+                                                          |                 |  VLAN40
+                                                          |        pc       |
+                                                          |        |        |
+                                                          |________|________|
+                     router1------------------router2===========switch5 
+                       ||                                  ________|________
+          _________    ||     _________                   |        |        |  VLAN30
+         |         |   ||    |         |                  |        |        |
+         |     pc--|-switch3-|--pc     |                  |        Pc       |
+         |_________|         |_________|                  |_________________|                 
+           VLAN10               VLAN20                          
+          
+
+my answer is 5
+
+ one on each vlan and the point-topoint connaction between routers         
+
+solution : ✅  
+
+despite having only 2 switches , vlans devide it to 4 sepatated broadcast domains
+
+
+
+
+
+## Q3 - what happens if you try to assign a switch interface to a vlan that doesn't exist ?
+
+1/ the command will fail 
+2/ the switch will create the VLAN
+3/ the interface will be disabled until you create the VLAN
+4/ all VLANs exist by default
+
+my answer is     2/ the switch will create the VLAN      
+
+solution : ✅   we will get this message:
+% Access VLAN does not exist. Creating vlan10
+
+
+
+
+
+## Q4 - if pc1 send a broadcast message to pc2 , how many devices wil receive it ?
+
+                          192.168.1.0/24  
+                               
+            VLAN 10            Router            Vlan 30
+        _______________         |||         _______________
+       |               |        |||        |               |
+       |               |g0/1    |||    g2/1|               |
+       |     pc2-------|----    |||    ----|------- pc1    |
+       |               |     \  |||   /    |               |
+       |               |      switch1      |               |
+       |               |g0/2 /   |   \ g2/2|               |
+       |     pc -------|----     |     ----|------- Pc     |
+       |               |     g1/1|         |               |
+       |  Engineering  |     ____|____     |      Sale     |
+       |_______________|    |    |    |    |_______________|
+        192.168.1.0/26      |    Pc   |      192.168.1.128/26  
+                            |         |
+                            |    HR   |
+                            |_________|
+                         
+                               Vlan 20
+                           192.168.1.64/26  
+
+
+my answer is      3    
+
+solution : ✅  only the devices on the same broadcast domain will receive it
+(the switch, the other pc on the sales VLAN ,and the router gateway) 
+
+
+
+
+
+## Q5 - you create VLANs 10, 20and 30 on a cisco switch
+, how many VLANS will be displayed in the output of the show vlan brief command ?
+
+1/   3 
+2/   5
+3/   8
+4/   10
+
+my answer is        3/   8  
+
+solution : ✅   vlan1 and 1002-1005 exist by default
+
+     3 + 5 =  8
+
+
+
+
+
+
+
+
