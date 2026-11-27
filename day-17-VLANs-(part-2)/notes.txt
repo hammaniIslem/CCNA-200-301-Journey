@@ -1,0 +1,498 @@
+
+we saw before that switches used 3 different interfaces to allow traffic between vlans
+
+but what if we have a big number of vlans ?
+the interfaces on a Router will not be enough 
+
+===========================     Trunk ports     ======================================================
+
+in addition to access ports , we also have Trunk ports 
+
+access ports are signed to a single vlan , so only it's traffic can pass through
+
+while Trunk is given multiple VLANs 
+
+
+like this topology 
+
+
+	192.168.1.0/26                                      192.168.1.0/26
+       _______________                    
+      |               | VLAN10           Router             ______________
+      |     pc4  pc   | ENGINEERING       |||              |              | 
+      |     \   |     |                   ||| 10.20.30     |       pc3    |  VLAN10 
+      |______\__|_____|                   |||              |      /       |  ENGINEERING
+              \ |        10,30            |||              |     /        |
+             switch1====================Switch2============|====          |
+       _______/_|_____              _______|_______        |     \        |
+      |      /  |     | VLAN30     |       |       |VLAN20 |      \       |
+      |     /   |     | SALES      |       Pc2     | HR    |       Pc     | 
+      |     pc2  pc   |            |               |       |______________|
+      |_______________|            |_______________|
+
+       192.168.1.128/26             192.168.1.64/26
+
+
+------------------------     inter-VLAN Routing    -----------------------------------------------------------------------------
+
+we see that the Link between the two switches, and the link between the Router and the switch
+ are carried using multiple cables 
+
+we can also see that vlan 10 is split into 2 parts, one on each switch, this resembles having devices of the same departments but in different floors
+
+there is no vlan 20 between switch1 and switch2, because there is no vlan20 devices in switch 1
+they can still reach vlan1 and vlan 2 through the links in the Router
+
+the role of he Router is to Perform inter-Vlan routing
+, so even if we didn't have subnets , we stil need a router to hop beyween VLANs
+
+
+
+example : HR pc1 wants to communicate with sales PC2
+
+HR pc --> switch1 --> Router --> switch2 --> switch1 -->sales Pc
+
+example2 : Engineering pc4 on switch1 wants to communicate with Engineering PC3 on switch2
+
+pc4 --> switch1 --> switch2 --> pc3
+
+the packet didn't pass through the Router since they belonge to the same VLAN
+, no inter-vlan routing required
+
+------------------------------------------------------------------------------------------------------------------------------------------
+
+
+instead of having a link for each vlan , we can replace them with a single Trunkport 
+ 
+ 	192.168.1.0/26                                      192.168.1.0/26
+        _______________
+      |               | VLAN10           Router             ______________
+      |     pc   pc   | ENGINEERING        |               |              | 
+      |     \   |     |                    | 10.20.30      |       pc     |  VLAN10 
+      |______\__|_____|                    |               |      /       |  ENGINEERING
+              \ |        10,30             |               |     /        |
+             switch1--------------------Switch2============|====          |
+       _______/_|_____              _______|_______        |     \        |
+      |      /  |     | VLAN30     |       |       |VLAN20 |      \       |
+      |     /   |     | SALES      |       Pc      | HR    |       Pc     | 
+      |     pc   pc   |            |               |       |______________|
+      |_______________|            |_______________|
+           
+      192.168.1.128/26             192.168.1.64/26
+
+
+the trunkport link still carry messages of multiple vlans over on interface
+and the examples we saw before are still valid
+
+but how can a switch differenciate between packets ,and where to send them  
+
+
+-------------------------------    VLAN Tags  ----------------------------------------------------------------------------
+
+another name for Vlan ports is Tagged Ports, and for access ports is untagged ports
+
+because the switch use tags to discriminate between frames of different VLANs
+
+there are two main Trunking protocols :
+
+
+ - ISL - Inter-Switch-Link       and          IEEE 802.1Q
+
+
+ISL is an old cisco protocol made before making the 802.1Q standard
+
+
+============================        dot1q       =====================================================================
+
+ 802.1Q is usuallyrefered to as  --dot1q--
+
+
+the switch adds the dot1q tag after the source address in the frame Header
+
+                 ______________________________________________________________
+                |            |       |              |          |               |
+untagged frame  |  preamble  |  sfd  |  desination  |  source  |  type/Length  |
+                |____________|_______|______________|__________|_______________|
+                                                        
+                                                           
+               ___________________________________________________________________________
+              |            |       |              |          |            |               |
+tagged frame  |  preamble  |  sfd  |  desination  |  source  | 802.1Q tag |  type/Length  |
+              |____________|_______|______________|__________|____________|_______________|
+                 7 bytes     1 byte     6 bytes     6 bytes     4 bytes        2 bytes
+
+
+the dot1q tag is 4 bytes long (34 bits)
+having two main fields :
+
+      TPID - Tag Protocal id (16 bits)
+      TCi - tag Control Information (16 bits) 
+
+the TCI having 3 subfields it self:
+
+      PCP - priority code point (3 bits)
+      DEI - Drop Elligible indicator (1 bit)
+      VID - VLAN ID (12 bits)
+
+               ________________________________________________________________
+              |                              |                                 |
+              |                              |             TCI                 |
+              |             TPID             |_________________________________|
+              |                              |       |       |                 | 
+              |                              |  PCP  |  DEI  |       VID       | 
+              |______________________________|_______|_______|_________________|
+                          16 bits             3 bits   1 bit      12 bits    
+ 
+
+TPId : Always set to the value of 0x8100 ( 1FA4 in hexadecimal), indicates taht the frame is dot1q tagged
+  
+PCP : used for class of Service (CoS) which prioritizes important traffic in Congested Networks
+
+DEI : used to indicate frames that can be dropped if the Network is Congested
+
+VID : the actual identifier of VLANs, 12 bits means we can have vlan range of :
+
+		2¹² = 4096 Vlan    (0 - 4095)
+
+0 and 4095 are reserved and can't be used so (1 - 4094) 
+
+
+(ISL also had a Range of 1 - 4094)
+
+old VLANs only had the range of (1- 1005)
+now we also have Extended VLAN (1006 - 4094)
+
+increasing the Number of VLANs available
+
+
+  
+=====================================      Native VLANs     =================================================================================
+
+the dot1q use the feature of Native VLAN so the switch doesn't add the Unnecissary tag to that VLAN 
+
+by default Vlan 1 is the Native Vlan, and all the interfaces are assigned to it
+
+when the switch receives an untagged Frame, it assumes that it belonges to the Native Vlan
+
+so it is very important that the Native Vlan matches
+
+
+example :
+
+
+  	192.168.1.0/26                                      192.168.1.0/26
+        _______________
+      |               | VLAN10           Router             ______________
+      |     pc4  pc   | ENGINEERING        |               |              | 
+      |     \   |     |                    | 10.20.30      |      pc3     |  VLAN10 
+      |______\__|_____|                    |               |      /       |  ENGINEERING
+              \ |    Native30     Native10 |               |     /        |
+             switch1--------10,30-------Switch2============|====          |
+       _______/_|_____              _______|_______        |     \        |
+      |      /  |     | VLAN30     |       |       |VLAN20 |      \       |
+      |     /   |     | SALES      |       Pc      | HR    |       Pc     | 
+      |     pc   pc   |            |               |       |______________|
+      |_______________|            |_______________|
+           
+      192.168.1.128/26             192.168.1.64/26
+
+
+between switch1 and switch2 there is a Native VLAN mismatch 
+
+task : pc3 wants to communicate with pc4 (both in VLAN10 ENGINEERING )
+
+so the frame is sent like this:
+
+1/ pc3 sends the frame to switch2
+2/ switch2 receives the frame 
+3/ switch2 sees that Vlan10 is The NATIVE Vlan so he doesn't tag
+4/ switch2 send the frame to switch1
+5/ switch1 receives the frame 
+6/ switch1 sees that the frame is Untagged so he assumes that it belongs to it's native vlan (vlan 30) 
+7/ switch1 does not forward the frame (no subnet match and no vlan match)
+
+so although we sent the frame to the same VLAN, we had a Native vlan mismatch that caused the frame to be misdirected
+
+the best practice it to leave it as 1 or put unused vlan 
+
+
+
+=================================      Trunk configuration     ========================================================================
+
+
+lets configure the Trunk from switch1 to switch2
+
+     
+                                            router
+                                              |
+                                              |
+                                              |g0/1
+                         g0/0          g0/0   |
+                 switch1-------------------switch2
+
+
+
+            SW1(config)# interface g0/0
+            SW1(config-if)# switchport mode trunk
+command rejected :An interface whose trunk encapsulation is "Auto" can not be configured to "trunk" mode .
+
+
+first we need to configure the encapsulation 
+
+             
+            SW1(config-if)# switchport trunk encapsulation ?
+  dot1q       Interface uses only 802.1Q trunking encapsulation when trunking 
+  isl         Interface uses only ISL trunking encapsulation when trunking      
+  negotiate   Device will negociate trunking encapsulaation with peer on interface
+
+
+            SW1(config-if)# switchport trunk encapsulation dot1q
+            SW1(config-if)# switchport mode trunk
+
+
+
+to confirm what we configured we use 
+
+
+            SW1# show interfaces trunk 
+
+
+
+     port       Mode        Encapsulation      Status          Native Van
+     Gi0/0       on          802.1q             trunking        1
+
+     port       vlans allowed on trunk 
+     Gi0/0      1-4094        
+            
+     port       vlans allowed and active in management domain 
+     Gi0/0      1, 10, 30
+
+     port       vlans in spanning tree forwarding state and not pruned
+     Gi0/0      1, 10, 30
+
+
+by default all vlans are allowed on the switch, but must disallow them for security purposes
+
+vlans allowed and active , are the allowed vlans that are configured on the switch and Native vlan
+, we notice that we ignore 1002-1005 unsupported vlans
+
+spanning tree will have a separated video
+
+
+---------------------------------------     allowed vlans     ------------------------------------------------------------------------
+
+
+            SW1(config)# interface g0/0
+            SW1(config-if)# switchport trunk allowed vlan ?
+word          VLAN IDs of the allowed VLANs when this port is in trunking mode  
+add           add VLANs to the current list
+all           all VLANs
+except        all VLANs except the following 
+none          no VLANs
+remove        remove  VLANs from the current list 
+
+
+             SW1(config-if)# switchport trunk allowed vlan 10, 30 
+             SW1(config-if)# do show interfaces trunk
+
+
+     port       vlans allowed on trunk 
+     Gi0/0      10, 30  
+
+     port       vlans allowed and active in management domain 
+     Gi0/0      1, 10, 30
+
+            
+ 
+
+                                  -----add-----
+
+             SW1(config-if)# switchport trunk allowed vlan add 20
+             SW1(config-if)# do show interfaces trunk
+
+
+     port       vlans allowed on trunk 
+     Gi0/0      10, 20, 30  
+
+     port       vlans allowed and active in management domain 
+     Gi0/0      1, 10, 30
+
+
+we notice that vlan20 is not present in the - vlans allowed and active in management domain -
+that means that vlan 20 is not yet created in the switch 
+
+                                  -----remove-----
+
+             SW1(config-if)# switchport trunk allowed vlan remove 20
+             SW1(config-if)# do show interfaces trunk
+
+
+     port       vlans allowed on trunk 
+     Gi0/0      10, 30  
+            
+ 
+                                  -----all-----
+
+              SW1(config-if)# switchport trunk allowed vlan all
+              SW1(config-if)# do show interfaces trunk 
+
+     port       vlans allowed on trunk 
+     Gi0/0      1-4094        
+       
+
+all is the default value on the switch 
+
+
+                                  -----except-----
+
+             SW1(config-if)# switchport trunk allowed vlan except 1-5 ,10
+             SW1(config-if)# do show interfaces trunk
+
+
+     port       vlans allowed on trunk 
+     Gi0/0      6-9, 11-4094
+            
+ 
+                                  -----none-----
+
+             SW1(config-if)# switchport trunk allowed vlan except 1-5 ,10
+             SW1(config-if)# do show interfaces trunk
+
+
+     port       vlans allowed on trunk 
+     Gi0/0      none
+        
+
+    
+---------------------------------------     Change Native vlan     ------------------------------------------------------------------------
+
+             SW1(config-if)# switchport trunk native vlan 1001 
+             SW1(config-if)# do show interfaces trunk
+
+     port       Mode        Encapsulation      Status          Native Van
+     Gi0/0       on          802.1q             trunking        1001
+          
+ 
+
+            
+====================================       Router on a stick  (ROAS)     ===========================================================================
+
+   the naming of  - router on a stick -  comes from the visualization of the Router having one single connection 
+
+
+so how do we configure trunking on a Router ?
+
+for the Router we need to have different ip for each subnet , which the interface can't handle
+
+so , we devide the interface into 3 different sub-interfaces virtually
+
+             R1(config)#interface g0/0.10
+             R1(config-subif)switchport encapsulation dot1q 10
+             R1(config-subif)ip address 192.168.1.62 255.255.255.192
+
+we notice the (config-subif) indicating the subinterface, we used the same number 0.10 as the vlan 10 
+encapsulation dot1q 10 makes the router tag frames going from this port with vid 10 
+
+
+             R1(config)#interface g0/0.20
+             R1(config-subif)switchport encapsulation dot1q 20
+             R1(config-subif)ip address 192.168.1.126 255.255.255.192
+
+             R1(config)#interface g0/0.30
+             R1(config-subif)switchport encapsulation dot1q 30
+             R1(config-subif)ip address 192.168.1.190 255.255.255.192
+		
+
+             R1# show ip route 
+
+codes : ....
+
+         192.168.1.0/24 is variably subnetted, 6 subets, 2 masks
+
+C           192.168.1.0/26 is directly conneted , GigabitEthernet g0/0.10
+L           192.168.1.62/32 is directly conneted , GigabitEthernet g0/0.10
+
+C           192.168.1.64/26 is directly conneted , GigabitEthernet g0/0.20
+L           192.168.1.126/32 is directly conneted , GigabitEthernet g0/0.20
+
+C           192.168.1.128/26 is directly conneted , GigabitEthernet g0/0.30
+L           192.168.1.190/32 is directly conneted , GigabitEthernet g0/0.30
+
+
+
+
+
+
+#####################################	 Quiz	###################################
+
+
+## Q1 -  you want to configure SW1 to send VLAN10 frames untagged over its GigabitEthernet 0/1 interface , a trunk. which command is appropriate?
+
+1/ encapsulation dot1q 10 
+2/ switch trunk allowed vlan 10
+3/ switch trunk allowed vlan add 10 
+4/ switch trunk native vlan 10
+
+my answer is          4/ switch trunk native vlan 10  
+
+solution : ✅     
+
+
+
+## Q2 - after modifying the list of VLANs allowed on a trunk interface, you want to return it to the default state. which command will do this ?
+
+1/ switch trunk allowed vlan default
+2/ switch trunk allowed vlan all
+3/ switch trunk allowed vlan none
+4/ switch trunk allowed vlan 1, 1001-1005
+
+my answer is           2/ switch trunk allowed vlan all
+
+solution : ✅  the defaul state is all (1-4094) 
+
+
+
+## Q3 - you try to configure an interface on a cisco switch as a trunk port 
+with  the command --switchport mode trunk --, but the command is rejected.
+which command might fix this issue?
+
+1/ switch port mode trunk
+2/ switchport trunk encapsulation 802.1q
+3/ switchport trunk encapsulation dot1q
+4/ switchport trunk encapsulation auto 
+
+my answer is     3/ switchport trunk encapsulation dot1q      
+
+solution : ✅   802.1q and auto are not real types
+
+
+
+## Q4 - which feild of the 802.1q tag identifies the VLAN ID of the Frame ?
+
+1/ TPId
+2/ VID
+3/ PCP
+4/ VLN
+
+my answer is    2/ VID
+
+solution : ✅  VLAN ID
+
+
+
+
+## Q5 - you configured -- switchport trunk allowed vlan add 10 -- on an interface
+, but VLAN10 doesn't appear in the -  vlan allowed and active in management domain - section of the show - interfaces trunk - command output 
+what might be the problem?
+
+1/ vlan10 does not exist on the switch 
+2/ the command is invalid
+3/ the command should be - switchport trunk allowed vlan 10 -
+4/ vlan 10 is reserved and cannot be used
+
+my answer is    1/ vlan10 does not exist on the switch      
+
+solution : ✅  - switchport trunk allowed vlan add 10 - doesn't create the vlan when it does not exist
+
+
+
