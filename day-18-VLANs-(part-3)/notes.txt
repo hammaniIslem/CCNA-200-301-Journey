@@ -1,0 +1,383 @@
+
+we saw before how to configure a native vlan on a switch , but now we will do it on router (ROAS)
+
+
+using the previous topology, and having native vlan10 on all trunks
+
+
+
+  	192.168.1.0/26                                      192.168.1.0/26
+       _______________
+      |               | VLAN10           Router             ______________
+      |     pc4  pc   | ENGINEERING        |               |              | 
+      |     \   |     |                    | 10.20.30      |      pc3     |  VLAN10 
+      |______\__|_____|                    | Native10      |      /       |  ENGINEERING
+              \ |    Native10     Native10 |               |     /        |
+             switch1--------10,30-------Switch2============|====          |
+       _______/_|_____              _______|_______        |     \        |
+      |      /  |     | VLAN30     |       |       |VLAN20 |      \       |
+      |     /   |     | SALES      |       Pc2     | HR    |       Pc     | 
+      |     pc1  pc   |            |               |       |______________|
+      |_______________|            |_______________|
+           
+      192.168.1.128/26             192.168.1.64/26
+
+
+there are two main methods to add native vlan to a router
+
+1/ on the subinterface
+       
+                  R1(config)# interface 0/0.10
+                  R1(config-subif)# encapsulation dot1q 10 native
+                  R1(config-subif)# ip address 192.168.1.62 255.255.255.192
+
+
+2/ directly using the router's interface
+
+- first we delete the vlan10 subinterface
+
+                  R1(config)# no interface 0/0.10
+                  R1(config)# interface g0/0
+                  R1(config-if)#ip address 192.168.1.62 255.255.255.192
+
+no need to specify the encapsulation in this method
+
+
+
+
+
+lets follow a ping packet going from pc2 to pc 4 
+
+    pc2 -->  switch2  --> Router --> switch2 --> switch1 --> pc4 
+
+  frame --> frame+tag -->  frame -->  frame  -->  frame  --> frame 
+
+
+the only phase that the tag is used is : between sw1 and R1 carrying vlan20 frame
+
+
+
+
+=================================     MultiLayer switches     ===========================================================================================================
+ 
+from what we already studied, switches operate at Layer2 of the TCP/IP and OSI models
+
+
+- multiLayer switch gets it's name from being able to operate in both Layer2 and Layer3
+
+capable of both switching and Routing in the same device, using ip addressing just like a router
+
+prefered in the operation of inter-VLAN routing , by reducing the need for a router (ROAS)
+
+
+the topology change to this :
+
+
+
+  	192.168.1.0/26                   router                
+       _______________                     | .194              192.168.1.0/26
+      |               | VLAN10             |                   ______________
+      |     pc4  pc   | ENGINEERING        | 192.168.1.192/30 |              | 
+      |     \   |     |                    |                  |      pc3     |  VLAN10 
+      |______\__|_____|          10.20.30  |                  |      /       |  ENGINEERING
+              \ |                          | .193             |     /        |
+              switch--------10,30--------MSwitch==============|====          |
+       _______/_|_____              _______|_______           |     \        |
+      |      /  |     | VLAN30     |       |       | VLAN20   |      \       |
+      |     /   |     | SALES      |       Pc2     | HR       |       Pc     | 
+      |     pc1  pc   |            |               |          |______________|
+      |_______________|            |_______________|
+           
+      192.168.1.128/26             192.168.1.64/26
+
+
+
+we changed the switch2 by a multilayer switch, since there is no need for a router in terms of inter-vlan routing 
+, we still need it to communicate with outer Networks  
+
+
+============================  - SVIs - switch virtial interfaces   ==========================================================================================================
+
+
+previously, the router used subinterfaces to route between different VLANs
+
+the multiLayer switch use SVIs instead, taking the role of the gateway of each vlan
+
+the multiLayer switch route between different SVIs to forward traffic
+
+
+assuming the multiLayer switch have these SVIs (same as previous subinterfaces)
+
+vlan10 : 192.168.1.62/26
+vlan20 : 192.168.1.126/26
+vlan30 : 192.168.1.190/26
+
+
+and recreate to senario from before : a ping packet going from pc2 to pc 4 
+
+
+      pc2  --->  MSW  --->  SW  --->  Pc4
+
+
+
+===============================       Configuration      ===============================================================================================================
+
+first we reset the router's interface to its default state 
+
+
+                  R1(config)# no interface 0/0.10
+                  R1(config)# no interface 0/0.20
+                  R1(config)# no interface 0/0.20
+                  R1(config)#default interface g0/0
+
+Interface GigabitEthernet0/0 set to default configuration                   
+     
+                  R1# show ip interface brief 
+
+Interface                IP-Address    OK?     Method    Status                    Protocol
+GigabitEthernet0/0       unAssigned    YES     NVRAM     up                        up
+GigabitEthernet0/0.10    unAssigned    YES     manual    deleted                   down
+GigabitEthernet0/0.20    unAssigned    YES     manual    deleted                   down
+GigabitEthernet0/0.30    unAssigned    YES     manual    deleted                   down
+GigabitEthernet0/1       unAssigned    YES     NVRAM     administrativaly down     down                  up
+GigabitEthernet0/2       unAssigned    YES     NVRAM     administrativaly down     down                  up
+GigabitEthernet0/3       unAssigned    YES     NVRAM     administrativaly down     down                  up
+
+
+we notice that the subinterfaces doesn't completely disappear, they only change the state to - deleted -
+they stay like that till we reset the router 
+
+
+
+
+                  R1(config)# interface 0/0
+                  R1(config-if)# ip address 192.168.1.194 255.255.255.252 
+
+
+
+----------------------------------    on the MultiLayer Switch    -----------------------------------------------------------------------------------------------
+
+                  MSW(config)# ip routing 
+                  MSW(config)# interface g0/1 
+                  MSW(config-if)# no switchport 
+                  MSW(config-if)# ip address 192.168.1.193 255.255.255.252 
+                 
+ 
+ -- ip routing -- is an essencial command , without it the device is still a simple switch
+
+on the interface itself 
+
+the command  -- no switchport --  gives it the ability to hold an ip address 
+
+
+
+                  MSW(config)# ip route  0.0.0.0 0.0.0.0  192.168.1.194 
+                  MSW# show ip route 
+
+codes: ...
+
+Gateway of last resort is 192.168.1.194 to network 0.0.0.0
+
+S*    0.0.0.0 [1/0] via 192.168.1.194
+      192.168.1.0/24 is variably subnetted, 2 subnets, 2masks 
+C        192.168.1.192/30 is directly connected , GigabitEthernet0/1
+L        192.168.1.193/32 is directly connected , GigabitEthernet0/1
+ 
+                                     
+
+
+checking the interface status
+
+
+                  MSW# show interfaces status
+
+
+Port          name        Status          Vlan       Duplex     Speed       Type  
+Gi0/0                     connected       trunk      auto       auto        unknown          
+Gi0/2                     connected       10         auto       auto        unknown          
+Gi0/3                     connected       10         auto       auto        unknown          
+Gi0/1                     connected       routed     auto       auto        unknown          
+Gi1/0                     connected       20         auto       auto        unknown          
+Gi1/1                     connected       1          auto       auto        unknown          
+                                              .
+                                              .
+                                              .
+                                              .
+
+
+we notice that the VLAN field is  -- routed -- indicating Layer3 routing  
+
+
+
+---------------------------------------     SVIs      -----------------------------------------------------------------------------------------------
+
+                  MSW(config)# interface vlan10
+                  MSW(config-if)# ip address 192.162.1.62 255.255.255.192
+                  MSW(config-if)# no shutdown
+
+                  MSW(config)# interface vlan20
+                  MSW(config-if)# ip address 192.162.1.126 255.255.255.192
+                  MSW(config-if)# no shutdown
+
+                  MSW(config)# interface vlan30
+                  MSW(config-if)# ip address 192.162.1.190 255.255.255.192
+                  MSW(config-if)# no shutdown
+
+we use the word  --vlan-- followed by the VID
+
+
+
+
+------------------   common issue --------------------------
+
+what happens if we add an SVI of a vlan that does not exist ?
+
+                  MSW(config)# interface vlan40
+                  MSW(config-if)# ip address 40.40.40.40 255.255.255.0
+                  MSW(config-if)# no shutdown
+
+                  MSW# sohw ip interface brief
+
+
+Interface                IP-Address      OK?     Method    Status      Protocol
+GigabitEthernet0/0       unAssigned      YES     unset     up          up
+GigabitEthernet0/2       unAssigned      YES     unset     up          up
+GigabitEthernet0/3       unAssigned      YES     unset     up          up
+GigabitEthernet0/1       192.168.1.193   YES     manual    up          up
+Vlan10                   192.168.1.62    YES     manual    up          up
+Vlan20                   192.168.1.126   YES     manual    up          up
+Vlan30                   192.168.1.190   YES     manual    up          up
+Vlan40                   40.40.40.40     YES     manual    down        down    
+
+
+
+for an SVI to be up , it must have 4 conditions
+
+1/ the VLAN must exist on the switch 
+2/ the switch must have at least one access or trunk port that is up/up
+3/ the VLAN itself must not be shutdown (dreal devices feature, not in pcket tracer)
+4/ the SVI must not be shutdown (SVIs are shutdown by default)
+
+so for our example:
+
+vlan10 : SVI up/up --> vlan exist, access and trunk exist and up/up, SVI no shutdown
+vlan20 : SVI up/up --> vlan exist, access and trunk exist and up/up, SVI no shutdown
+vlan30 : SVI up/up --> vlan exist, trunk exist and up/up, SVI no shutdown
+vlan40 : SVI down/down --> vlan does not exist
+
+
+
+
+                  MSW# show ip route 
+
+codes: ...
+
+Gateway of last resort is 192.168.1.194 to network 0.0.0.0
+
+S*    0.0.0.0 [1/0] via 192.168.1.194
+
+      192.168.1.0/24 is variably subnetted, 8 subnets, 3 masks 
+C        192.168.1.0/26 is directly connected , vlan10
+L        192.168.1.62/32 is directly connected , vlan10
+C        192.168.1.64/26 is directly connected , vlan20
+L        192.168.1.126/32 is directly connected , vlan20
+C        192.168.1.128/26 is directly connected , vlan30
+L        192.168.1.190/32 is directly connected , vlan40
+C        192.168.1.192/30 is directly connected , GigabitEthernet0/1
+L        192.168.1.193/32 is directly connected , GigabitEthernet0/1
+ 
+
+
+
+#####################################	 Quiz	###################################
+
+
+
+## Q1 - which two answers are valid options to configure the native vlan on a router in a ROAS configuration ?
+select the two best answers, each answer is a complete solution 
+
+1/ R1(config-if)# encapsulation dot1q 112
+   R1(config-if)# ip address 192.168.1.1 255.255.255.0   
+
+2/ R1(config-subif)# encapsulation dot1q 112 native
+   R1(config-subif)# ip address 192.168.1.1 255.255.255.0   
+    
+3/ R1(config-if)# ip address 192.168.1.1 255.255.255.0   
+ 
+4/ R1(config-subif)# switchport trunk 
+   R1(config-subif)# ip address 192.168.1.1 255.255.255.0   
+ 
+
+my answer is            2/ R1(config-subif)# encapsulation dot1q 112 native
+                           R1(config-subif)# ip address 192.168.1.1 255.255.255.0   
+    
+                        3/ R1(config-if)# ip address 192.168.1.1 255.255.255.0   
+
+
+solution : ✅ encapsulation dot1q 112 native on subif, and direct ip address on the interface
+
+
+
+
+
+
+
+## Q2 - you create an SVI for VLAN225 on SW1, assign an ip address, and enable it with no shutdown
+, but the interface remains down/down.
+which two options might be causing this, select two  ?
+
+1/ Vlan225 doesn't exist on the switch
+2/ you didn't issue the  -- switchport mode trunk -- command on vlan225
+3/ you didn't issue the  -- switchport access vlan 225 -- command on vlan225
+4/ no interfaces aare up/up
+
+my answer is       1/ Vlan225 doesn't exist on the switch    
+                   4/ no interfaces aare up/up
+
+solution : ✅  for the svi to be up/up it must check the 4 rules, an interface with ip address cant be switchport
+
+
+
+
+
+
+## Q3 - which command is used to configure a switch interfce as a routed port ?
+
+1/ no switchport 
+2/ ip address ip-address subnet-mask
+3/ ip routing
+4/ switchport mode route
+
+my answer is       3/ ip routing
+    
+
+solution : ❌   1/ no switchport , ip routing gives the ability to the switch 
+, as for the port we use no switchport to change the vlan field to routed, and allow ip addresses
+
+
+
+
+
+
+####   Boson ExSim quiz  ####
+
+
+you issue the following commands on a  Catalyst 2950 switch?
+
+                  SW# configure terminal 
+                  SW(config)# interface f0/7
+                  SW(config-if)# switchport trunk encapsulation dot1q 
+                  SW(config-if)# switchport mode trunk  
+                  SW(config-if)# switchport trunk native vlan 44
+
+which of the following statements is true regarding VLAN trafic when it is sent over portf0/7
+
+
+1/ vlan 1 traffic is untagged
+2/ vlan 44 traffic is untagged
+3/ All vlan traffic is tagged
+4/ All vlan traffic is untagged
+
+my answer is      2/ vlan 44 traffic is untagged
+
+solution : ✅  
