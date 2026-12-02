@@ -1,0 +1,799 @@
+
+
+there wes two topics removed from the ccna exam ,DTP and  VTP
+
+but knowing them and understanding them is a must to become a better Network engineer 
+
+both are propietary protocols in cisco (only on cisco devises)
+
+
+
+==================================    - DTP - Dynamic Trunking protocol      ========================================================
+
+
+DTP is a cisco protocol that allows switches to dynamically determine their interface status (access or trunk)
+without configuration 
+
+DTP is enabled by default
+
+
+before, we manually used
+  
+                   -- Switchport mode access --   and  -- switchport mode trunk --
+
+where we could have got them using VTP
+(for security porpuses, manual configuration is recommended, DTP should be disabled on all switchports)
+
+
+
+-------------------------------     switchport mode     ------------------------------------------------------------------
+
+
+                   SW1(config-if)# switchport mode ?
+                   
+                   access               Set Trunking mode ACCESS unconditionally 
+                   dot1q-tunnel         Set Trunking mode TUNNEL unconditionally 
+      ------>      dynamic              Set Trunking mode to dynamically negotiate access or trunk mode  
+                   private-vlan         Set private-vlan mode 
+                   trunk                Set Trunking mode TRUNK unconditionally 
+ 
+
+
+                   SW1(config-if)# switchport mode dynamic?
+
+                   auto                 Set Trunking mode dynamically negotiation parameter to AUTO 
+                   desirablel           Set Trunking mode dynamically negotiation parameter to DESIRABLE
+
+
+
+-----------------------------------    dynamic  Desirable   ---------------------------------------------------------------
+
+setting the interface to -- dynamically desirable -- makes the switch actively try to form a trunk with the other device
+
+it will make a trunk if its connected to the following modes :
+
+                 switchport mode trunk
+                 switchport mode dynamic desirable
+                 switchport mode dunamic auto
+
+
+-------------------------------------  topology examples -------------------------------------------------------------------------
+
+
+                    --------example 1--------
+ 
+
+
+modes :                 desirable                     trunk
+  
+                          switch1--------------------switch2
+actual mode :                   (trunk)       (trunk)
+
+
+
+
+we can check the switchport 
+
+                   SW1(config-if)# do show interface switchport
+                   name: Gi0/0
+                   switchport : Enabled
+                   administrative Mode :  dynamic desirable    <-----
+                   operational : trunk 
+
+                   SW2(config-if)# do show interface switchport
+                   name: Gi0/0
+                   switchport : Enabled
+                   administrative Mode : trunk    <-----
+                   operational : trunk
+
+
+administrative mode is what we configured on the device 
+operational is what the device chose to use
+
+
+
+                    --------example 2--------
+ 
+
+modes :                 desirable                     desirable
+  
+                          switch1--------------------switch2
+actual mode :                   (trunk)       (trunk)
+
+
+
+
+both the switches has the same settings
+
+                   SW1(config-if)# do show interface switchport
+                   name: Gi0/0
+                   switchport : Enabled
+                   administrative Mode :  dynamic desirable    <-----
+                   operational : trunk 
+
+
+
+
+
+                    --------example 3--------
+ 
+
+modes :                  desirable                     auto 
+  
+                          switch1--------------------switch2
+actual mode :                   (trunk)       (trunk)
+
+
+
+                   SW1(config-if)# do show interface switchport
+                   name: Gi0/0
+                   switchport : Enabled
+                   administrative Mode :  dynamic desirable    <-----
+                   operational : trunk 
+
+                   SW2(config-if)# do show interface switchport
+                   name: Gi0/0
+                   switchport : Enabled
+                   administrative Mode : dynamic auto     <-----
+                   operational : trunk
+
+
+
+
+                    --------example 4--------
+ 
+
+modes :                  desirable                    access
+  
+                          switch1--------------------switch2
+actual mode :                   (access)       (access)
+
+
+
+                   SW1(config-if)# do show interface switchport
+                   name: Gi0/0
+                   switchport : Enabled
+                   administrative Mode :  dynamic desirable    <-----
+                   operational : static access
+
+                   SW2(config-if)# do show interface switchport
+                   name: Gi0/0
+                   switchport : Enabled
+                   administrative Mode :static access     <-----
+                   operational : static access
+
+
+because SW2 is on access mode the connection becomes an access
+
+static access means that the port belongs to a vlan that does not change
+(static access vs dynamic access is an advanced topic - out of ccna)
+
+
+
+
+
+
+-----------------------------------    dynamic  auto   ---------------------------------------------------------------
+
+setting the interface to -- dynamically auto -- makes the switch try to form a trunk
+only with certain modes 
+
+it will make a trunk if its connected to the following modes :
+
+                 switchport mode trunk
+                 switchport mode dynamic desirable
+                
+                    --------example 1--------
+ 
+
+
+modes :                      auto                     trunk
+  
+                          switch1--------------------switch2
+actual mode :                   (trunk)       (trunk)
+
+
+
+
+we can chech the switchport 
+
+                   SW1(config-if)# do show interface switchport
+                   name: Gi0/0
+                   switchport : Enabled
+                   administrative Mode :  dynamic auto    <-----
+                   operational : trunk 
+
+                   SW2(config-if)# do show interface switchport
+                   name: Gi0/0
+                   switchport : Enabled
+                   administrative Mode : trunk    <-----
+                   operational : trunk
+
+
+
+
+                   --------example 2--------
+
+
+modes :                     auto                     auto 
+  
+                          switch1--------------------switch2
+actual mode :                   (access)      (access)
+
+
+
+
+                   SW1(config-if)# do show interface switchport
+                   name: Gi0/0
+                   switchport : Enabled
+                   administrative Mode :  dynamic auto    <-----
+                   operational : static access  
+
+because SW2 is on auto mode the connection becomes an access
+
+
+
+
+
+                    --------example 3--------
+
+
+modes :                      auto                    access 
+  
+                          switch1--------------------switch2
+actual mode :                   (access)      (access)
+
+
+
+
+we can chech the switchport 
+
+                   SW1(config-if)# do show interface switchport
+                   name: Gi0/0
+                   switchport : Enabled
+                   administrative Mode :  dynamic auto    <-----
+                   operational : static access
+
+                   SW2(config-if)# do show interface switchport
+                   name: Gi0/0
+                   switchport : Enabled
+                   administrative Mode : static access  <-----
+                   operational : static access
+
+
+
+because SW2 is on access mode the connection becomes an access
+
+
+
+------------------------------     trunk with access     ---------------------------
+
+
+modes :                    trunk                    access 
+                                          \ /
+                          switch1----------X---------switch2
+                                          / \
+
+                   SW1(config-if)# do show interface switchport
+                   name: Gi0/0
+                   switchport : Enabled
+                   administrative Mode :  trunk     <-----
+                   operational : trunk 
+
+                   SW2(config-if)# do show interface switchport
+                   name: Gi0/0
+                   switchport : Enabled
+                   administrative Mode : static access  <-----
+                   operational : static access
+
+
+both switches have different setting , an error occurs (mode mismatch) and no data passes
+
+
+--------------------------------------------------------------------------------------------------------------------------------------------------
+
+this is the final resault for switchport modes 
+
+
+
+    administrative mode |   Trunk  |  Dynamic desirable  |    access  |  Dynamic auto  |
+
+           Trunk        |   Trunk  |        Trunk        |      X     |      trunk     |
+
+      Dynamic desirable |   Trunk  |        Trunk        |   access   |      trunk     | 
+
+           access       |     X    |        Trunk        |   access   |      access    | 
+
+        Dynamic auto    |   Trunk  |        Trunk        |   access   |      access    | 
+
+-------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+
+     Note :    DTP doesn't form a trunk with a router , PC .....
+		switch port will always be on access
+               
+
+
+
+--------------------------------------    deafault administrative mode     --------------------------------------------------------
+
+older switches used   --- switchport mode desirable ---   as its default mode 
+
+modern ones use   --- switchport mode auto ---
+
+
+
+we can disable negotiation with this command :
+
+                   SW2(config-if)# switchport nonegotiation
+
+by this command the switch stop sending negotiation frames on that port
+
+
+the negotiation is automatically disabled if we use --- switchport mode access ---
+
+
+----------------------------------------------------------------------------------------------------------------------------------------
+
+DTP frames are sent on    vlan1            in ISL
+                and on    native VLAN      in dot1q
+
+- the default setting for encapsulation is :
+
+                    switchport trunk encapsulation negotiate 
+
+where ISL is favored over dot1q
+
+using the previous command :
+
+                   SW1(config-if)# do show interface switchport
+                   name: Gi0/0
+                   switchport : Enabled
+                   administrative Mode :  dynamic desirable
+                   operational : trunk 
+                   administrative Trunking Encapsulation : negotiate    <--
+                   operational Trunking Encapsulation : isl         <-- 
+                   Negotiation of Trunking : on                 <--
+
+negotiation of trunking indicates that the interface is sending mode negotiation frames (when not in access)
+
+
+
+
+
+
+==================================    - VTP - VLAN Trunking protocol      ========================================================
+
+vtp allows us to configure Vlans on a central server switch 
+, and other switches (vtp clients) will synchronize their vlan database to the server
+
+
+there are 3 versions of vtp , old switches only support 1 and 2
+
+there are 3 modes in vtp : server, client and transparant
+
+cisco switches operate in serer mode by default 
+
+
+- VTP Servers:
+
+    can  add / modify / delete VLANs 
+    store VLANs database in NVRAM (non volatile)
+    will incrase the --REVISION NUMBER-- every time a VLAN is added / modified / deleted  
+    will advertise the latest version onf the vlan database on Trink ports
+    and clients will synchronise their database
+   - VTP servers also function as clients 
+     synchronising their database when they get a frame from other servers with higher revision number
+
+- VTP client
+    cannot add / modify / delete VLANs 
+    do not stor database in nvram  (in VTPv3 they do)
+    clients will synchronise their database with servers that have higher revision number
+    - will advertise their database and forward VTP advertisements to other clients over their trunking ports
+
+
+-------------------------------------  topology examples -------------------------------------------------------------------------
+
+
+              switch1--------- switch2--------- switch3--------- switch4
+
+
+
+                   SW1# show vtp status
+
+ VTP Version capable             : 1 to 3
+ VTP Version running             : 1
+ VTP Domain Name                 :
+ VTP Pruning Mode                : Disabled
+ Vtp Traps Generation            : Disabled
+ Device ID                       : 0c09.f956.1300
+ configuration last modified by 0.0.0.0 at 0-0-00 00:00:00
+ Local updater ID is0.0.0.0 (no valid interface found)
+
+ Feature VLAN:
+ --------------------
+ VTP operatin Mode                   : Server
+ Maximum VLANs supported locally     : 1005
+ Number of existing VLANs            : 5
+ configuratuion Revision             : 0
+ MD5 digest                          : 0x57 0xCD 0x40 0x65 0x63 0x59 0x47 0xBD
+                                       0x56 0x9D 0x4A 0x3E 0xA5 0x69 0x35 0xBC
+
+
+
+the switch is capable of all versions , but favors 1
+we notice that maximum vlans are 1005 ,version 1 and 2 doesn't support extended vlans 
+revision number is 0 because we didn't change any vlan
+
+we also notice the domain field, switches Share their database with other switches on the same domain
+
+
+
+                   SW1(config)# vtp domain cisco
+ changing VTP domain name fromm Null to cisco           
+                   SW1(config)#
+ * Dec 2 02:14:47.276: %SW_VLAN-6-VTP_DOMAIN_NAME_CHG: VTP domain name changed to cisco
+                   SW1(config)#vlan10
+                   SW1(config-vlan)#name engineering
+                   SW1(config-vlan)#exit
+
+
+
+
+                   SW1# show vtp status
+
+
+ VTP Domain Name                 : cisco       <------------
+
+ configuration last modified by 0.0.0.0 at 2-12-26 02:14:47    <------------
+ Local updater ID is0.0.0.0 (no valid interface found)
+
+ Number of existing VLANs            : 6            <------------
+ configuratuion Revision             : 1            <------------
+
+
+
+4 things changed 
+
+       domain name to cisco 
+       modification time 
+       number of vlans to 6 
+       the revision number increased 
+
+
+
+now lets check the neighbor switch
+
+
+
+                   SW2# show vtp status
+
+ VTP Version capable             : 1 to 3
+ VTP Version running             : 1
+ VTP Domain Name                 : cisco       <------------
+ VTP Pruning Mode                : Disabled
+ Vtp Traps Generation            : Disabled
+ Device ID                       : 0c09.f956.1300
+ configuration last modified by 0.0.0.0 at 2-12-26 02:14:47    <------------
+ Local updater ID is0.0.0.0 (no valid interface found)
+
+ Feature VLAN:
+ --------------------
+ VTP operatin Mode                   : Server
+ Maximum VLANs supported locally     : 1005
+ Number of existing VLANs            : 6            <------------
+ configuratuion Revision             : 1            <------------
+ MD5 digest                          : 0x57 0xCD 0x40 0x65 0x63 0x59 0x47 0xBD
+                                       0x56 0x9D 0x4A 0x3E 0xA5 0x69 0x35 0xBC
+
+
+- switch 2 now have the same status as switch 1
+
+- because switch 2 had  --  domain:Null -- and recieved a VTP advertisement with a domain name 
+it automatically joined that VTP and synced its VLAN database
+
+
+                   SW2# show vlan brief
+
+vlan     Name 
+-------------------------------------
+ 1       default
+
+
+10       engineering
+1002        .
+1003        .
+1004        .
+1005        .
+
+
+
+
+
+same thing happened for switch3 and switch 4
+
+  
+              cisco            cisco            cisco            cisco
+              switch1--------- switch2--------- switch3--------- switch4
+       
+
+------------------------   Danger   --------------------------------------------------------------------------
+
+if we connect a new switch with higher revision number and a different vlan database
+, it will overwrite all the other databases in the domain
+
+
+              cisco            cisco            cisco            cisco
+              switch1--------- switch2--------- switch3          switch4
+              revision:5       revision:5       revision:5       revision:20
+
+              vlan 10          vlan 10          vlan 10          vlan 15
+              vlan 20          vlan 20          vlan 30          vlan 100
+              vlan 30          vlan 30          vlan 30
+              vlan 40          vlan 40          vlan 40
+
+we connect switch4
+
+              cisco            cisco            cisco            cisco
+              switch1--------- switch2--------- switch3----------switch4
+              revision:20      revision:20      revision:20      revision:20
+
+              vlan 15          vlan 15          vlan 15          vlan 15
+              vlan 100         vlan 100         vlan 100         vlan 100
+            
+all devices in vlans 10, 20, 30 and 40 will lose connectivity 
+
+
+----------------------------------    transparent mode      ------------------------------------------------
+
+
+a switch in transparent mode does not participate in the vtp domain (doesn't sync its database)
+
+has its own database in nvram , can also add / modify / delete vlans in it, but won't advertise it
+
+in transparent mode the switch is able to forward advertisements from the same domains
+
+
+              cisco            cisco            cisco            cisco
+              switch1--------- switch2--------- switch3--------- switch4
+              server           client           tranparent       server
+
+
+
+
+                  SW2(config)# vtp mode client
+ setting device to VTP client mode for VLANs
+                  SW2(config)# vlan 20
+ VTP VLAN configuration not allowed when device is in CLIENT mode
+
+
+
+                  SW3(config)# vtp mode transparent 
+ setting device to VTP Transparent mode for VLANs
+                  SW3(config)# vtp domain juniper
+                  SW3(config)# 
+
+
+                  SW1(config)# vlan 20 sales
+
+
+
+              cisco            cisco            juniper          cisco
+              switch1--------- switch2--------- switch3----------switch4
+              server           client           tranparent       server
+
+              revision:2      revision:2      revision:0      revision:1
+
+              vlan 10          vlan 10          vlan 10          vlan 10
+              vlan 20          vlan 20                    
+
+
+switch 3 has a revision number of 0 
+changing the VTP domain to an unused domain will reset the revision number to 0
+changing the VTP mode to transparent mode will also reset the revision number to 0
+
+
+switch 3 didn't forward cisco's domain advertisements despite being in transparent mode because it is on juniper domain
+
+
+if we switch it back to cisco it starts sending the advertisements to switch 4
+while switch 3 will keep its database unsynced (transparent mode)
+
+                  SW3(config)# vtp domain cisco
+                  SW3(config)# 
+                  SW3(config)# vlan 30 
+                  SW3(config-vlan)# name HR
+
+
+
+              cisco            cisco            cisco            cisco
+              switch1--------- switch2--------- switch3----------switch4
+              server           client           tranparent       server
+
+              revision:2      revision:2        revision:0      revision:2
+
+              vlan 10          vlan 10           vlan 10          vlan 10
+              vlan 20          vlan 20           vlan 30          vlan 20 
+                                                 
+
+transparent revision number stay 0 no matter the change in it database
+
+-----------------------    VTP   versions    ------------------------------------------------------------
+
+to change the VTP version we use
+
+                  SW3(config)# vtp version 2
+
+ VTP Version capable             : 1 to 3
+ VTP Version running             : 2
+
+
+other switches will sync and start operating in v2 as well
+
+vtp v2 introduces the support of token ring(old technology)
+if you dont use it, no need to switch to v2
+
+
+v3 has more features but are beyond the ccna , one of them is that it uses extended vlans also
+
+
+-------------------------     VTP password     --------------------------------------------------------------------------------
+
+
+               cisco            cisco            cisco            cisco
+              switch1--------- switch2--------- switch3--------- switch4
+               server           server           server           server
+
+switches only advertise to other switches with the same password
+
+                  SW1(config)# vtp password ccna
+                  SW1(config)# 
+                  SW1(config)# vlan 10 
+                 
+
+               cisco            cisco            cisco            cisco
+              switch1--------- switch2--------- switch3--------- switch4
+               server           server           server           server
+
+              revision:1      revision:0        revision:0      revision:0
+
+              vlan 10                   
+
+
+                  SW2(config)# vtp password ccnp
+
+switch 2 won't get any advertisements from switch 1
+
+                  SW2(config)# vtp password ccna
+
+
+               cisco            cisco            cisco            cisco
+              switch1--------- switch2--------- switch3--------- switch4
+               server           server           server           server
+
+              revision:1      revision:1        revision:0      revision:0
+
+              vlan 10         vlan 10          
+
+
+
+
+#####################################	 Quiz	###################################
+
+
+
+## Q1 - SW1 and SW2 are connected, are both new switches, and the connected interfaces are operating as access ports.
+ however, SW2's power supply fails o you temporarily replace SW2 with an old spare switch.
+ you reset the configuration before connecting it to SW1, but when you connect it you notice that a trunk is formed between the two switche,
+ what could be the cause?
+
+1/ interface on old switches default to -- switchport mode trunk --
+2/ interface on old switches default to -- switchport mode dynamic desirable --
+3/ access ports are a feature of newer switches
+ 
+
+my answer is        2/ interface on old switches default to -- switchport mode dynamic desirable --    
+
+solution : ✅  
+
+
+
+## Q2 - SW1 is connected to SW2 ,and SW2 is connected to SW3. 
+you want SW2 to forward SW1's VLAN database information to SW3,
+ but you don't want SW2 to synchronize its VLAN database to SW1.
+ which command should you use on SW2?
+
+1/ vtp mode transparent
+2/ vtp transparent mode
+3/ vlan mode transparent
+4/ vtp mode client
+
+my answer is      1/ vtp mode transparent     
+
+solution : ✅  
+
+
+
+## Q3 - what are two methods to reset a switch's vtp revision number to 0 ?
+
+1/ change the vtp domain to an unused domain name
+2/ change the switch to vtp server mode
+3/ change the switch to vtp transparent mode
+4/ use the vtp reset command
+
+my answer is           1/ change the vtp domain to an unused domain name
+                       3/ change the switch to vtp transparent mode
+
+solution : ✅   
+
+
+
+####   Boson ExSim quiz  ####
+
+
+fill the cells with their appropriate modes
+
+
+
+    administrative mode |   access  |  Dynamic desirable  |   Dynamic auto  |  Trunk  |
+
+          access        |           |                     |                 |         |
+
+     Dynamic desirable  |           |                     |                 |         | 
+
+        Dynamic auto    |           |                     |                 |         | 
+
+           Trunk        |           |                     |                 |         | 
+
+
+
+    administrative mode |   access  |  Dynamic desirable  |   Dynamic auto  |  Trunk  |
+
+          access        |   access  |       access        |      access     |    X    |
+
+     Dynamic desirable  |   access  |        Trunk        |       Trunk     |  Trunk  | 
+
+        Dynamic auto    |   access  |        Trunk        |      access     |  Trunk  | 
+
+           Trunk        |     X     |        Trunk        |       Trunk     |  Trunk  | 
+
+
+solution : ✅ 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
