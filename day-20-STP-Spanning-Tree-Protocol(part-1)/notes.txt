@@ -1,0 +1,766 @@
+
+modern networks are expected to work 24/7/365, even a short downtime can disturb the busines
+
+- one of the most useful practices is    - Redundancy - 
+
+where we introduce backup solutions for potential failure points on the Network
+
+
+
+example :
+
+
+
+
+                                           switch ---X---- switch -------- pc
+                                              |
+                                              |
+                                              X
+                                              |
+                                              |
+          internet ----X--- router ----X---switch ---X---- switch -------- pc
+
+
+ all the X marked connections are potential failure points that would cause the network/part of the Network to be Down
+
+
+lets look at this new design :
+
+
+          internet ------- router -------- switch --------- switch -------- pc
+                              |               |  \         /
+                              |               |    \     /
+                              |               |      \ /
+                              |               |      / \
+                              |               |    /     \
+                              |               |  /         \
+          internet ------- router -------- switch --------- switch -------- pc
+
+
+
+with this new architecture , if any device or connection goes down, other devices can still be reachable through another route
+
+the only case we have is where the first switch to PCs fall, we can't treat this case because PCs only have one NIC card
+
+servers can have more than one NIC so no problem for them, we can connect them to multiple switch on the network
+
+
+--------------------------------------    Problematic   --------------------------------------------------
+
+
+         PC1 ---------switch1 ---------- switch2 --------- PC2
+                               \      /
+                                 \  /
+                                switch3 --------- PC3
+
+
+-pc1 sends an ARP requet to learn PC2's mac address
+
+and both switch2 and switch3 receive it
+
+- both switches flood the frame also 
+
+pc2 gets the ARP rquest , and replies with a Unicast ARP Reply to PC1
+PC3 drops the frame
+
+
+
+
+########   the ARP process was complete , but there was a problem
+
+pc2 got the flooded frame that came from sw1 but there was another frame coming to sw2 from sw3
+same with pc3 receiving the frame coming from sw1 , while another frame is coming to sw3 from sw2
+
+
+- sw2 receives sw3's broadcast frame and floods too to sw3 and sw1
+- sw3 receives sw2's broadcast frame and floods too to sw2 and sw1
+
+
+switches keep flooding the coming frames to each other filling/congesting the Network with accumulating broadcast frames
+
+and creating what's called  :      ####  a Broadcast storm  ####
+
+
+########   this isn't the only problem
+
+when sw2 for example received pc1's mac from sw1 , the mac was added to the mac address-table
+and when he got it from sw3 ,he updated the mac address-table with the new source(sw3)
+
+having a lot of broadcast frames with different sources on the same MAC each time 
+
+creates what's called  :           ####  MAC Address Flapping  ####
+
+
+the solution for this problem is STP
+
+
+
+===================================    STP - spanning tree protocol   ===========================================================================================================
+
+
+STP is a Layer 2 protocol, used to prevent loops/storms between switches by placing redundant port is - blocking state -
+
+and act as backup if the current active interface fails
+
+
+- ports in forwarding state behave normally
+- ports in blocking state can oly send or receive STP messages (BPDUs)
+
+   - BPDU - stands for Bridge Protocol Data Units
+
+before switches there was a device called bridge, the protocol is named after it
+but now BPDUs are used for switches
+
+
+we put 'F' for Forwarding
+   and 'B' for blocked 
+
+
+         PC1 --------'F' switch1 'F'---------'F' switch2 'F'--------- PC2
+                                'F' \       / 'F'
+                                     \     /
+                                      \   /
+                                   'F' \ / 'B'
+                                 'F' switch3 'F'--------- PC3
+
+blocking the connection between sw2 and sw3 makes the Network looks like this
+
+
+         PC1 --------'F' switch1 'F'---------'F' switch2 'F'--------- PC2
+                                'F' \       .
+                                     \     .
+                                      \   .
+                                   'F' \ . 
+                                 'F' switch3 'F'--------- PC3
+
+
+ broadcasts reach all devices without any loops/storms
+
+
+if the connection between sw1 and sw2 fails the topology adapts and become like this
+
+
+
+         PC1 --------'F' switch1    . . . . .  switch2 'F'--------- PC2
+                                'F' \       / 'F'
+                                     \     /
+                                      \   /
+                                   'F' \ / 'F'
+                                 'F' switch3 'F'--------- PC3
+
+
+
+
+========================================    switch state Selection   ===================================================================================
+
+
+ STP-enabled interfaces send/receive  - hello BPDUs -    once every two seconds
+advertising their presense to other switches
+
+if a switch receives a hello BPDU , it knows that it is connected to another switch 
+ (Routers, pcs and servers ... doesn't use STP)
+
+
+on the BPDU , the - Bridge ID - is used to determine the root bridge for the Network
+(bridge here is ment for Switch) 
+
+the lowest bridge id becomes the root 
+
+--------------------------------------- root bridge -------------------------------------------------------------------------------------
+
+all ports on the root bridge are put in forwarding state , and all other switches must have a path to reach the root bridge
+
+
+
+                                  64 bits (8 bytes)
+               ________________________________________________________
+              |                                                        |
+              |                        Bridge ID                       |
+              |________________________________________________________|
+              |                 |                                      |
+              | Bridge Priority |              MAC Addess              |
+              |_________________|______________________________________|
+            
+                    16 bits                     48 bits
+
+
+the default bridge priority value is 32768 on all switches (1 in the first bit of the 16)
+
+ ####   the tie-breaker between switch priorities is the mac address, (lowest MAC address becomes the root bridge)
+
+         brigde priority ---> lowest Mac address
+
+
+
+      PC1 --------'D' switch1 'D'----------- switch2 'D'--------- PC2
+              Pri : 32768    'D' \         /    Pri : 32768
+              MAC : AA.AAAA       \       /     MAC : BB.BBBB
+                                   \     /
+                                    \   / 
+                                   switch3 'D'--------- PC3
+                               Pri : 32768
+                               MAC : CC.CCCC
+
+
+  "Designated portes" are the ones forwarding data
+
+- all ports to end devices are designated
+- switch 1 is chosen to be the 'root bridge', so all his ports are designated
+
+
+-------------------------------------    Updated Root Bridge    -------------------------------------------------------------------------------------
+
+
+                                  64 bits (8 bytes)
+      ___________________________________________________________________________________
+     |                                                                                   |
+     |                                   Bridge ID                                       |
+     |___________________________________________________________________________________|
+     |                 |                          |                                      |
+     | Bridge Priority | Extended system id (Vid) |              MAC Addess              |
+     |_________________|__________________________|______________________________________|
+            
+            4 bits               12 bits                          48 bits
+
+
+the bridge priority is split into two parts, the extended system id represent vlan id 
+
+cisco switches use a version of STP called  - PVST - Per-VLAN-Spanning Tree - 
+
+running separate STP instance on each vlan , so same port can be forwarding in a vlan, and be blocked in an other 
+
+
+       Bridge Priority                                Extended system id (Vid)   
+ _____________________________   ______________________________________________________________
+| 32768 | 16384 | 8192 | 4096 | | 2048 | 1024 | 512 | 256 | 128 | 64 | 32 | 16 | 8 | 4 | 2 | 1 |
+|‾‾‾‾‾‾‾|‾‾‾‾‾‾‾|‾‾‾‾‾‾|‾‾‾‾‾‾| |‾‾‾‾‾‾|‾‾‾‾‾‾|‾‾‾‾‾|‾‾‾‾‾|‾‾‾‾‾|‾‾‾‾|‾‾‾‾|‾‾‾‾|‾‾‾|‾‾‾|‾‾‾|‾‾‾|
+|   1   |   0   |   0  |   0  | |   0  |   0  |  0  |  0  |  0  |  0 |  0 |  0 | 0 | 0 | 0 | 1 |
+|_______|_______|______|______| |______|______|_____|_____|_____|____|____|____|___|___|___|___|
+
+here we can see why 32758 is the value we get by putting 1 in the most segnificant bit
+
+but in PVST we add the vlan part to it (default vlan is VLAN 1)
+
+and the default priority becomes :   32768 + 1 = 32769
+
+
+
+if we want to change the priority in the same vlan , we only modify in the bridge priority 
+
+ one step in the bridge priority is 4096 
+
+
+   bridge priority values without extended system id :
+ 
+       0, 4096, 8192 ,12288, 16384, 20480, 24576, 28672, 32768, 36864
+        , 40960, 45056, 49152, 53248, 57344, 61440
+
+
+
+
+-------------------------------------------------------------------------------------------------------------------------------------
+
+at first all switches act as root bridges, sending BPDUs accross the Network
+
+a switch gives away his position if he gets a Superior BPDU (lower Bridge ID)
+
+
+once the topology is stable and the root bridge is agreed upon , the switches stop sending their own BPDUs
+and only forward the root's BPDUs
+
+
+     -----------    exercice1    -----------
+ 
+find the root bridge:
+
+              SW1                   SW2
+              pri: 12289            pri: 32769
+              Mac: 014A.38F1.BA81   Mac: 193D.72DE.36E1
+
+
+               switch --------------switch
+                  |                    |
+                  |                    |
+                  |                    |
+               switch --------------switch
+
+              SW3                   SW4
+              pri: 12289            pri: 36865
+              Mac: 014A.3821.2981   Mac: 83F1.2846.392F
+
+
+solution: sw3 is the root bridge
+
+sw3 and sw1 has the same Bridge priority , so we use the MAC address
+the both have the same  OUI  , but the machine part of sw3 is lower
+
+
+
+
+
+     -----------    exercice2    -----------
+ 
+find the root bridge:
+
+              SW1                   SW2
+              pri: 16385            pri: 32769
+              Mac: 014A.38F1.BA81   Mac: 193D.72DE.36E1
+
+
+               switch --------------switch
+                  |                    |
+                  |                    |
+                  |                    |
+               switch --------------switch
+
+              SW3                   SW4
+              pri: 12289            pri: 4097
+              Mac: 014A.3821.2981   Mac: 83F1.2846.392F
+
+
+solution: sw4 is the root bridge
+
+it has the lowest bridge priority 
+
+
+
+============================     Port role selection     ===========================================================
+
+
+after electing the root bridge, now we need find the path other switches take to reach it
+
+each switch selects a - root port - , an interface with the lowest root cost to be the main connection
+
+
+                       _________________________________
+                      |               |                 |
+                      |     speed     |     STP Cost    |
+                      |_______________|_________________|
+                      |               |                 |
+                      |    10 Mbps    |       100       |
+                      |_______________|_________________|
+                      |               |                 |
+                      |   100 Mbps    |        19       |
+                      |_______________|_________________|
+                      |               |                 |
+                      |     1 Gbps    |        4        |
+                      |_______________|_________________|
+                      |               |                 |
+                      |    10 Gbps    |        2        |
+                      |_______________|_________________|
+  
+
+        
+                                 g0/0    g0/1
+      PC1 --------'D' switch1 'D'----------- switch2 'D'--------- PC2
+                             'D' \         /    
+                            g0/1  \       / g0/0    
+                                   \     /
+                              g0/0  \   / g0/1
+                                   switch3 'D'--------- PC3
+
+
+
+the cost is mesured by the "outgoing" ports from the root bridge
+
+
+1- the root bridge 'SW1' has a cost of 0 on all his ports
+
+         "assuming all ports here are GigabitEthernet on all switches" 
+
+
+2- sw3 gets the cost of sw1 sent by his g0/1 so the cost from it is 4
+3- sw2 gets the cost of sw1 sent by his g0/0 so the cost from it is 4
+ 
+2- sw2 gets the cost of sw3 sent by his g0/1 so the cost from it is 8
+3- sw3 gets the cost of sw2 sent by his g0/0 so the cost from it is 8
+
+sw2 now has :  
+               g0/0  --> 8
+               g0/1  --> 4 
+
+and choose the lowest to be the root port (g0/1)
+
+sw3 now has :  
+               g0/0  --> 4
+               g0/1  --> 8 
+
+and choose the lowest to be the root port (g0/0)
+
+
+
+                                       g0/1
+      PC1 --------'D' switch1 'D' ---------  <R> switch2 'D'--------- PC2
+                             'D' \         /    
+                                  \       /  
+                                   \     /
+                          g0/0  <R> \   / 
+                                   switch3 'D'--------- PC3
+
+
+
+           #######   note   #######
+
+ ports connected to the root port of another switch must be designated 
+  because it cannot block another switch from reaching the root
+
+
+
+     -----------    exercice1    -----------
+ 
+find the root bridge and the root port on each switch :
+
+              SW1                   SW2
+              pri: 32769            pri: 12289
+              Mac: 014A.38F1.BA81   Mac: 193D.72DE.36E1
+
+
+               switch g0/0--------------g0/1 switch
+                g0/1                          g0/0
+                  |                             |
+                  |                             |
+                  |                             |
+                g0/0                          g0/1
+               switch g0/1--------------g0/0 switch
+
+              SW3                   SW4
+              pri: 32769            pri: 32769
+              Mac: 014A.3821.2981   Mac: 83F1.2846.392F
+
+
+solution: based on bridge id sw2 is the root bridge
+
+
+              SW1                   SW2
+              pri: 32769            pri: 12289
+              Mac: 014A.38F1.BA81   Mac: 193D.72DE.36E1
+
+               switch <R>--------------- 'D' switch
+                g0/1                           'D'
+                  |                             |
+                  |                             |
+                  |                             |
+                g0/0                           <R>
+               switch g0/1--------------g0/0 switch
+
+                SW3                           SW4
+
+              SW3                   SW4
+              pri: 32769            pri: 32769
+              Mac: 014A.3821.2981   Mac: 83F1.2846.392F
+
+
+on sw2 all ports are designated "root bridge"
+on sw1 g0/0 gets a cost of 4 (less than the long path of sw4-sw3-sw2) and becomes the root port
+on sw4 g0/1 gets a cost of 4 (less than the long path of sw1-sw3-sw4) and becomes the root port
+
+
+but what about sw3 , he gets a cost of 8 on both interfaces ?
+
+
+- we choose the interface connected with the neighbor switch with the lowest bridge ID
+and we get sw1 , so g0/0 becomes the root port
+ 
+
+
+              SW1                   SW2
+              pri: 32769            pri: 12289
+              Mac: 014A.38F1.BA81   Mac: 193D.72DE.36E1
+
+               switch <R>--------------- 'D' switch
+                 'D'                           'D'
+                  |                             |
+                  |                             |
+                  |                             |
+                 <R>                           <R>
+               switch g0/1--------------g0/0 switch
+
+                SW3                           SW4
+
+              SW3                   SW4
+              pri: 32769            pri: 32769
+              Mac: 014A.3821.2981   Mac: 83F1.2846.392F
+
+
+
+
+====================================     multiple connections     ==============================================================================================
+
+
+     -----------    exercice2    -----------
+ 
+find the root bridge and the root port on each switch :
+
+              SW1                   SW2
+              pri: 32769            pri: 12289
+              Mac: 014A.38F1.BA81   Mac: 193D.72DE.36E1
+
+
+               switch g0/0--------------g0/1 switch
+            g0/1 || g0/2                        | g0/0
+                 ||                             |
+                 ||                             |
+                 ||                             |
+            g0/2 || g0/0                        | g0/1
+               switch g0/1--------------g0/0 switch
+
+              SW3                   SW4
+              pri: 32769            pri: 32769
+              Mac: 014A.3821.2981   Mac: 83F1.2846.392F
+
+
+same example as before but sw1 and sw3 has multiple connections
+
+
+
+              SW1                   SW2
+              pri: 32769            pri: 12289
+              Mac: 014A.38F1.BA81   Mac: 193D.72DE.36E1
+
+               switch <R>--------------- 'D' switch
+            g0/1 || g0/2                       'D' g0/0
+                 ||                             |
+                 ||                             |
+                 ||                             |
+            g0/2 || g0/0                       <R> g0/1
+               switch g0/1--------------g0/0 switch
+
+                SW3                           SW4
+
+              SW3                   SW4
+              pri: 32769            pri: 32769
+              Mac: 014A.3821.2981   Mac: 83F1.2846.392F
+
+
+how do we choose between sw1's ports ?
+
+each interface in the switch have a unique  - STP port ID - 
+
+
+      STP port ID = port priority (default 128) + port number 
+
+             g0/0  ---> 128.1
+             g0/1  ---> 128.2
+             g0/2  ---> 128.3
+               .          .
+               .          .
+               .          .
+
+
+ sw3 chooses between the neighbor's ports  - port id - not his
+
+ sw3 is connecte to sw2's g0/1 an g0/2 
+
+so he selects the one with the lowest port id, which is g0/1
+and make the port connected to it as root port
+
+
+              SW1                    SW2
+              pri: 32769             pri: 12289
+              Mac: 014A.38F1.BA81    Mac: 193D.72DE.36E1
+
+               switch <R>--------------- 'D' switch
+             'D' || g0/2                       'D' g0/0
+                 ||                             |
+                 ||                             |
+                 ||                             |
+             <R> || g0/0                       <R> g0/1
+               switch g0/1--------------g0/0 switch
+
+                SW3                           SW4
+
+              SW3                   SW4
+              pri: 32769            pri: 32769
+              Mac: 014A.3821.2981   Mac: 83F1.2846.392F
+
+
+       #### remember that we compared the neighbor's ports #####
+
+
+===============================    blocked paths     =================================================
+
+
+ after establishing the root bridge and root ports of all switches , the only step left is to block non used ports 
+
+
+                                       g0/1
+      PC1 --------'D' switch1 'D' ---------  <R> switch2 'D'--------- PC2
+              Pri : 32768    'D' \         /    Pri : 32768
+              MAC : AA.AAAA       \       /     MAC : BB.BBBB
+                                   \     /
+                          g0/0  <R> \   / 
+                                   switch3 'D'--------- PC3
+                               Pri : 32768
+                               MAC : CC.CCCC
+
+
+the only path left in this topology is the link between switch2 and switch3
+
+ we don't block both ports at the same time , because we need atleast one designate port in each collision domain
+
+
+to the determain the designated port we compare the root cost first 
+
+if the have the same cost (like this case g0/1 and g0/0) we compare the bridge id of both switches 
+
+
+
+switch2 has a lower bridge id so his port is designated, and the other port is non-designated
+
+
+                                       g0/1
+      PC1 --------'D' switch1 'D' ---------  <R> switch2 'D'--------- PC2
+             Pri : 32768     'D' \         / 'D'   Pri : 32768
+             MAC : AA.AAAA        \       /        MAC : BB.BBBB
+                                   \     /
+                          g0/0  <R> \   / -N-
+                                   switch3 'D'--------- PC3
+                               Pri : 32768
+                               MAC : CC.CCCC
+
+
+
+==========================================      Summary     ========================================================
+
+1/ one switch is elected as root bridge using:      Lowest Bridge id
+    A - Bridge priority
+    B - Mac Address
+
+2/ each remaining switch selects a root port using : 
+    A - lowest root cost
+    B - Lowest neighbor bridge ID
+    C - Lowest neighbor port ID
+
+3/ each remaining collision domain selects one port to be designated, the other switch port will be non-designated
+    A - lower bridge ID
+
+
+
+     -----------    Quiz    -----------
+ 
+find the root bridge and the root port on each switch :
+
+              SW1                    SW2
+              pri: 32769             pri: 32769
+              Mac: 014A.38F1.BA81    Mac: 193D.72DE.36E1
+                      
+                       g0/2             g0/1  
+               switch ====================== switch
+                g0/1   g0/0             g0/2  g0/0
+                  |                             |
+                  |                             |
+                  |                             |
+                  |                             |
+                g0/0                          g0/1
+               switch g0/1--------------g0/0 switch
+
+                SW3                           SW4
+
+              SW3                    SW4
+              pri: 32769             pri: 32769
+              Mac: 014A.3821.2981    Mac: 83F1.2846.392F
+
+
+solution :
+
+              SW1                    SW2
+              pri: 32769             pri: 32769
+              Mac: 014A.38F1.BA81    Mac: 193D.72DE.36E1
+                      
+                       'D'               -N-  
+               switch ====================== switch
+                 <R>   'D'               <R>   -N-
+                  |                             |
+                  |                             |
+                  |                             |
+                  |                             |
+                 'D'                           'D'
+               switch 'D'--------------- <R> switch
+
+                SW3                           SW4
+
+              SW3                    SW4
+              pri: 32769             pri: 32769
+              Mac: 014A.3821.2981    Mac: 83F1.2846.392F
+
+
+the root bridge is sw3
+
+
+
+
+
+     -----------    Quiz    -----------
+ 
+find the root bridge and the root port on each switch :
+
+              SW1                    SW2
+              pri: 32769             pri: 32769
+              Mac: 014A.38F1.BA81    Mac: 014A.3821.2981
+                      
+                       F2/0           F1/0  
+               switch ========================== switch
+                g0/1   f1/0           F2/0    g0/0 || g0/1
+                  |                                ||
+                  |                                ||
+                  |                                ||
+                  |                                ||
+                g0/0                          g0/0 || g0/1
+               switch g0/1------------------g0/0 switch
+
+                SW3                           SW4
+
+              SW3                    SW4
+              pri: 32769             pri: 20481
+              Mac: 014A.3821.2981    Mac: 83F1.2846.392F
+
+
+solution :
+
+the root bridge is sw4
+be aware of Fast Eternet links
+
+              SW1                    SW2
+              pri: 32769             pri: 32769
+              Mac: 014A.38F1.BA81    Mac: 014A.3821.2981
+                      
+                       -N-                 'D'
+               switch ========================== switch
+                 <R>   -N-                 'D' <R> || -N-
+                  |                                ||
+                  |                                ||
+                  |                                ||
+                  |                                ||
+                 'D'                           'D' || 'D'
+               switch <R>-------------------'D' switch
+
+                SW3                           SW4
+
+              SW3                    SW4
+              pri: 32769             pri: 20481
+              Mac: 014A.3821.2981    Mac: 83F1.2846.392F
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
